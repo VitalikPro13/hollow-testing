@@ -1,0 +1,128 @@
+# Reviewed gitleaks findings in history (commit:file:rule:line). Each one was
+# looked at on 2026-10-04; none is a live credential. A new line here needs the
+# same: say what the value is and why it is not a secret, or that it is dead.
+
+# TURN static secret of the first relay deployment. Public since the repo
+# opened (2026-05-10), replaced by a placeholder in e79b39ac, and both the
+# relay unit and coturn have used a different secret since (checked 2026-09-02).
+25b6ba52de696f2887dd94c1e2a734504690d8ca:relay-uws/deploy/hollow-relay.service:hollow-turn-static-secret:16
+
+# Not a value: a comment listing which variables the root-only env file
+# holds; the TURN rule reads the second variable name as the secret.
+# Reviewed 2026-10-16.
+4de926698e1793929e6bc19e8242e169910e811d:relay-uws/deploy/hollow-relay.service:hollow-turn-static-secret:23
+
+# Random BIP-39 words with an invalid checksum, so no identity can come from
+# them; the test now uses the public all-zero vector.
+3fee2a6caf9a20bb312fb6398bd81c8bf72d381e:test/widget/recovery_phrase_dialogs_test.dart:hollow-bip39-mnemonic:10
+3fee2a6caf9a20bb312fb6398bd81c8bf72d381e:test/widget/recovery_phrase_dialogs_test.dart:hollow-bip39-mnemonic:11
+
+# Public values: a peer id, a pinned public key, the public key of a fixed test
+# seed, the Sonar project key.
+e601e9a354f0a46d67a8245425f7a2bbdfb098bf:relay-uws/test/test_verify_device_list.cpp:generic-api-key:165
+f9cf8ce983aa0cf3c1cccb54747d4cf610017065:reports/REDEEM_PHASE2.md:generic-api-key:31
+3cf1a3a4a55fe6b6e62c1ff2fea2012ea1d7f1bd:rust/hollow_core/src/node/ws_client.rs:generic-api-key:1749
+d2795551d1943946e0d821d5a1f0f6b1922c9a90:sonar-project.properties:generic-api-key:3
+
+# Test fixtures: a throwaway MLS group's exported secret, a patterned SFrame key
+# in a report's example frame, a mock recovery link in a screenshot test.
+18706d4d07e09c1747af4b2dbc97e93c480a8fe2:rust/hollow_core/src/crypto/fixtures/mls_persisted_0_8_1/meta.json:generic-api-key:7
+18706d4d07e09c1747af4b2dbc97e93c480a8fe2:reports/SECURITY_AUDIT_2026_09.md:generic-api-key:201
+18706d4d07e09c1747af4b2dbc97e93c480a8fe2:reports/SECURITY_AUDIT_2026_09.md:generic-api-key:596
+f3ae76de2cca7bd10eb1d746dabc1da3e678f459:test/screenshots/dialogs_after_1_screenshot_test.dart:generic-api-key:79
+
+# Prose: an HMAC domain label and a sentence about handlers.
+bb5f57b0d279319f362f53bec4c8d71f32e88e53:reports/planned/security/audit/design_A_frame_authority.md:generic-api-key:452
+bb5f57b0d279319f362f53bec4c8d71f32e88e53:tools/hollow-memory/wiki/conferences.md:generic-api-key:17
+4c14451641b66e6f51e30ea523906fca0a5b916a:reports/MEDIA_FORWARDING_PLAN.md:generic-api-key:240
+
+# RFC 8291 Appendix A's published example receiver: the auth secret every
+# Web Push test suite uses, fixed test vectors for the sealed push wake.
+# Reviewed 2026-10-21.
+5cb41db4386d91221eab55ff6698997b2019baab:push-sidecar/test/sealed_wake.test.js:generic-api-key:16
+5cb41db4386d91221eab55ff6698997b2019baab:push-sidecar/test/sealed_wake_vectors.json:generic-api-key:4
+
+# Roster test vectors: each auth_base is the first 16 bytes of a SHA-256 over a
+# recovery statement the generator signs with keys from fixed test seeds
+# (identity/roster_vectors.rs). A digest of public test data, no key.
+# Reviewed 2026-11-15.
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:10
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:12
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:14
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:15
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:17
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:19
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:21
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:28
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:29
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:32
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:36
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:38
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:40
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:46
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:52
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:54
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:56
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:59
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:62
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:63
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:65
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:71
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:72
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:73
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:74
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:75
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:76
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:78
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:79
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:80
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:81
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:82
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:86
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:87
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:90
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:92
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:93
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:94
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:97
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:99
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:102
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:103
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:104
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:106
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:107
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:108
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:110
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:111
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:112
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:113
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:116
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:117
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:118
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:119
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:120
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:121
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:122
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:123
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:124
+060ca5815d65f10486597f0e1d11823f6d4f2e6d:relay-uws/test/roster_vectors.json:generic-api-key:125
+
+# Made-up relay access keys in the relay's tests: a keys.json of the wrong shape
+# and a patterned AAAA-BBBB key. Neither is in the production relay's keys.json.
+# Reviewed 2026-11-15.
+883aa238520ca73a9703b8133f36caad9742f7b5:relay-uws/test/test_license_pool.cpp:generic-api-key:75
+883aa238520ca73a9703b8133f36caad9742f7b5:relay-uws/test/test_relay_live.cpp:hollow-relay-license-key:6868
+
+# Reviewed 2026-11-24 (0.14.3). A harness post label ("f5sl-sub-after-removal")
+# beside a variable named secret; no credential.
+fb1a1b274482c1a1e3bfcbafb1bdfc6e8916ed8a:rust/hollow_core/src/node/test_harness.rs:generic-api-key:75222
+# The placeholder access key ABCD-1234-EFGH-5678 a widget test types; no relay
+# ever issued it.
+da376655b629f35553e0b72812e2e08ec2893d98:test/widget/relay_switch_close_test.dart:generic-api-key:317
+96a569bcaabecb7aa4c37e1c9bbf608ee412134f:test/widget/relay_switch_close_test.dart:generic-api-key:266
+
+# Reviewed 2026-12-04 (0.14.4). Harness post labels ("a16-subsweep-from-j",
+# "a16-subsweep-from-f") beside a variable named secret, which holds the test's
+# restricted channel id; no credential.
+c15deee99464a784caddf917eff0c00b7c3a2f41:rust/hollow_core/src/node/test_harness.rs:generic-api-key:75997
+c15deee99464a784caddf917eff0c00b7c3a2f41:rust/hollow_core/src/node/test_harness.rs:generic-api-key:75998

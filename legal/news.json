@@ -1,0 +1,200 @@
+[
+  {
+    "id": "2026-12-25-v0153",
+    "date": "December 25, 2026",
+    "title": "v0.15.3 - Custom Themes, NSFW Channels & Sharper Screen Shares",
+    "body": "You won't believe it... I got sick again. At least it was just for a week, and now I'm (almost) fully recovered. But hey, I hope it's a sign that everything bad needs to stay in the old year. This version will be the last... for this year, obviously! There's some new stuff like custom themes, an updated flutter_webrtc with a more modern screen capturer for Windows, and overall improvements on all platforms. The latency should be better too, and I'll still look into it more later!\n\nIt wasn't the 'best of the best' year of my life, but it was certainly the year I started a project that I never thought would grow on me this much. Despite all the difficulties, I kept pushing myself past my limits, and now, almost a year later, Hollow is bigger than I thought it'd be. I always say that there is a lot of work that needs to be done, but I can't deny what's already accomplished, especially with the help of awesome contributors on the GitHub Issues page.\n\nThank you! To everybody who keeps using Hollow and supporting me, I'm deeply thankful that you believe in this project. Wherever you are, I wish you health, happiness, stability with steady growth (which is really needed these days), more time with the people you care about most, and simply staying afloat through the ups and downs! Merry Christmas, Happy Holidays, and I'll see you in the NEW YEAR 2027!!!"
+  },
+  {
+    "id": "2026-12-17-v0152",
+    "date": "December 17, 2026",
+    "title": "v0.15.2 - Notification, Screen Share & Voice Fixes",
+    "body": "I'll try to release more often, with small patches, so I can fix issues faster than before. Also, Apple approved notification filtering for Hollow, so iPhone notifications are now properly filtered (the relay can't tell which wakes carry a new message, so the phone checks and stays quiet when there's nothing new). I also realized I need to upgrade how I test, because regressions can be hard to catch (lots of small things can break). Once again, massive thanks to everybody who keeps opening issues on GitHub!"
+  },
+  {
+    "id": "2026-12-13-v0151",
+    "date": "December 13, 2026",
+    "title": "v0.15.1 - New Voice Chain, Screen Share Fixes & Sticker Settings",
+    "body": "Quick patch and my long-awaited voice chain upgrade/expansion for audio calls. Windows got the biggest upgrade in terms of it now recording at 16 kHz rather than its default 8 kHz, so the quality should be better. Head to Settings > Audio & video > Advanced, there is a big editor for the entire voice processing that you can customize however you want. Also, the default Noise Cancellation is now DPDFNet with our custom Rust port that makes it much more optimized for all devices. I'll still look into optimizing the latency too (and hope that it will be possible). Changelog is present and iOS is finally on the way too. Thanks!"
+  },
+  {
+    "id": "2026-12-10-v0150",
+    "date": "December 10, 2026",
+    "title": "v0.15 - Faster History, Input Threshold & Middle-Button Scrolling",
+    "body": "Bad code is when you write the logic to load messages from oldest to newest instead of newest to oldest. Well, that's how it worked in all text channels. Now it doesn't! Optimization is key (and so is a better optimized brain, for me too). Anyway, the iOS upload to the App Store is a bit delayed because of some technical issues, but I'll get it fixed as soon as possible!"
+  },
+  {
+    "id": "2026-12-05-v0144",
+    "date": "December 5, 2026",
+    "title": "v0.14.4 - IP Privacy, Share Switching & macOS Audio Devices",
+    "body": "If you were worried about your IP address, worry no more! Everything in servers now goes through the relay by default, while direct connections are still possible with your friends. You can change this in Settings anytime. All the changes are in the changelog, as always. Thank you!"
+  },
+  {
+    "id": "2026-11-24-v0143",
+    "date": "November 24, 2026",
+    "title": "v0.14.3 - Phrase Restore, Phone Servers, System Calls & Sticker Previews",
+    "body": "The only thing I want to say is that implementing calls on mobile is what made me realize something... Mobile calls without system calling are not proper calls. Yes, sounds fascinating, I know. Not a big patch for this update, but it got an additional fix for the name colors, added the recovery phrase as an identity restore option, the relay was upgraded to work on more systems, etc. Check the changelog for everything. TestFlight is also closed now, so the App Store will receive all the updates! This one included. I didn't upload the previous one because I did this one pretty quickly, and since it would probably be processing for days, it was better to just skip it. But alright, thanks once again! Report all the issues to GitHub, as usual. The next epic is Storage Nodes, and it's going pretty strong."
+  },
+  {
+    "id": "2026-11-21-v0142",
+    "date": "November 21, 2026",
+    "title": "v0.14.2 - Name Colors Everywhere, File Paste, DM Catch-Up & Safer Updates",
+    "body": "Tons of smaller fixes across the app and the relay. Issues are rising on GitHub, so it's a bit hard to keep up with them but doing my best. Reminder: that TestFlight closes tomorrow. Thanks!"
+  },
+  {
+    "id": "2026-11-19-v0141",
+    "date": "November 19, 2026",
+    "title": "v0.14.1 - Name Colors, Hideable Sidebar Places & Screen Share Audio Fix",
+    "body": "A couple of new features from GitHub Issues, plus bug fixes. Also, TestFlight closes on November 22! The status notice already mentions it, and the timer is ticking. The App Store version is already [available](https://apps.apple.com/app/id6777748033). It'll get updated screenshots with this release soon. As for bigger stuff, Storage Nodes are coming! It will be a lightweight service that you can run either beside your relay or on a different VPS/NAS where you have lots of disk space, and use as an extra layer of redundancy for your server data. It's all encrypted and still preserves privacy, but it makes it easier to access all content whenever members are offline. Stay tuned!"
+  },
+  {
+    "id": "2026-11-15-v0140",
+    "date": "November 15, 2026",
+    "title": "v0.14 - Lost Device Protection, Invite Link Reset, Call Route Badge & Get Help Page",
+    "body": "Well, look who's back... A new update with tons of security fixes, which are supposed to be the actual final ones, closing the entire internal security audit. New features will be added, but I still need to handle the rest (the App Store is still on my watchlist and not finished yet, same for disabling TestFlight). The changelog is available, as usual. Everyone in a server should update, since older versions stop working in servers once their members update. There is a lot to do and improve, obviously. It's not the end and I'll do my best to get it done. Thank goodness for the entire testing environment I thought of. It makes testing so much easier. Alright, that's it. Enjoy!"
+  },
+  {
+    "id": "2026-10-30-v0130",
+    "date": "October 30, 2026",
+    "title": "v0.13 - Security Review, Relay Setup Wizard, Bigger Servers & Windows Volume Fix",
+    "body": "One month. It took one month to get my internal security review done. It basically turned the entire app upside down and rewrote a big part of it. But it was worth it, because the app is now more secure than ever. The full report is public, including the trade-offs I kept for now, and an independent audit is the next step. The release was supposed to happen sooner, but I got sick, unfortunately. I'm slowly recovering and taking time to rest, but I still want to keep working and keep the updates flowing. I'll keep a balance between work and health, so don't worry.\n\nNow, the most amazing feature of this update is a setup wizard that guides you step by step through setting up your own relay at full power without Docker, so your relay keeps its offline buffer across restarts. If you already self-host a relay, you can still run the wizard, and it will detect your existing setup and offer to take it over.\n\nThe App Store release has also progressed! It passed review, but I still need to figure a few things out before announcing it (especially the bad screenshots and how to move everyone over from TestFlight). Check out the changelog for the other details and fixes. Thanks!"
+  },
+  {
+    "id": "2026-10-20-v0122",
+    "date": "October 20, 2026",
+    "title": "v0.12.2 - Blocking, Message Reports, Stronger App Lock & Private Push Notifications",
+    "body": "Hey! This update is a bit smaller than the previous one, but it still has some important changes. App Lock is now stronger and more secure, and you can block users and report messages directly from the chat. Push notifications are more private too. Everything is in the changelog, as usual. I'm preparing for the next big release. TestFlight is planned to be discontinued because the App Store release is coming soon. You'll get a warning about it in the app. Thanks!"
+  },
+  {
+    "id": "2026-10-16-v0121",
+    "date": "October 16, 2026",
+    "title": "v0.12.1 - Resumable Connections, OBS Stream Overlay, Device Linking & Voice Room Chat",
+    "body": "Personally, the mobile connectivity was a big issue for me because whenever the app went to the background, whether from the notification center or just switching to other apps, the socket connection simply went down until it healed itself after a minute or so (it was literally easier to just restart the app in 10 seconds). Now it should be fixed by turning the sockets into persistent sessions that survive connection drops between your device and the relay.\n\nIf you wanted a stream overlay for when you talk with somebody, now you can have one! It works locally and creates an easy browser source that you can paste into OBS or other streaming software, and your friends can show up on your stream. I wanted the customization to be simple but deep for all cases.\n\nMulti-device went through a lot of testing and bug fixes, especially on the phone-to-desktop scenario, which was pretty much broken. On top of that, there are tons of enhancements suggested by amazing contributors, which you can check in the changelog and on the [Issues](https://github.com/VitalikPro13/HOLLOW/issues) page on GitHub.\n\nThank you so much for using Hollow! Your support, and especially your feedback through Issues, is the most valuable thing I can get to improve the project even more. Community ideas are always better than mine, so enjoy! :D"
+  },
+  {
+    "id": "2026-10-05-v0120",
+    "date": "October 05, 2026",
+    "title": "v0.12 - Hollow Shop, New Design, Albums, Media Viewer & UnifiedPush (BREAKING for all older versions)",
+    "body": "Please update your clients! Self-hosters, update your relay according to the [guide](https://github.com/VitalikPro13/HOLLOW/blob/main/relay-uws/SELF_HOSTING.md#moving-to-012) to make the relay work with this new version and have the important patches! You can also read the changelog from inside the app now! Just click on the 'What's new in 0.12 button' and it will popup!\n\nOne of the most important updates to me is the release of Hollow Shop! You can buy cool stuff for your profile like avatars/banners/frames, and directly support the artist! It all works through Ko-fi, and after payment, you receive the one-time activation code that grants you a badge to your profile, which confirms that you actually supported the artist. 100% of the profits go to them, Hollow doesn't take any cuts.\n\nSecurity was also patched... a lot. That's why there are tons of breaking changes. Previous version is basically dead. The app is actually secure now. Plus, the entire UI was also reworked to be consistent and follow the standards with design principles. So yeah, that's the whole thing. It took me a bit too long, but it was worth it. As always, enjoy!"
+  },
+  {
+    "id": "2026-09-10-v0111",
+    "date": "September 10, 2026",
+    "title": "v0.11.1 - Linux Call Audio, Self-Hosted Relays, Personal Emotes & Relay Restarts",
+    "body": "Linux got a bit upgrade on the call stability. Lots of issues with it are now patched within the libwebrtc engine. Self-hosting also got improved with the new [guide](https://github.com/VitalikPro13/HOLLOW/blob/main/relay-uws/SELF_HOSTING.md) that explains everything you need to get your own network up and running. Plus other fixes. Nice!"
+  },
+  {
+    "id": "2026-09-06-v011",
+    "date": "September 06, 2026",
+    "title": "v0.11 - Call Resilience, Offline Friend Requests, Offline Server Joins, Signed Server Operations & Linux Auto-Updates (BREAKING for calls and servers)",
+    "body": "0.11 does not work with 0.10.1 for servers, one-to-one calls or Twitch-gated joins, so everybody in a server should update together. Every change to a server is signed now and call setup is encrypted, so the older unsigned and plaintext ones are refused. Direct messages, files, voice channels and screen shares are unaffected.\n\nBoth of those come out of a security review I ran this month, which also tightened the updater and closed a few holes I would rather not have shipped. Calls survive bad internet now, and voice channels finally recover from a drop the way DM calls do.\n\nFriend requests, declines and server joins work while the other side is offline. A file that is not on your machine tells you why instead of showing a Download button that does nothing, and channel messages are kept forever by default.\n\nLinux updates itself now, both the tarball and the Flatpak, and the relay's 10 GB per day limit is gone because it counted the wrong thing. Everything else is in the [changelog](https://github.com/VitalikPro13/HOLLOW/blob/main/changelog.txt). Thanks for using Hollow!"
+  },
+  {
+    "id": "2026-08-23-v0101",
+    "date": "August 23, 2026",
+    "title": "v0.10.1 - Right-Click Menus, Chat Scrollbar, Unread Line, Avatar Frames & Performance",
+    "body": "I'm either one of the smartest or the dumbest engineers because only I can come up with animations to 'make the app more alive' and make it consume 10% of the entire 10-core CPU on idle... well, the main bug with how tickers/frames work were consuming 5% of that, and another 2.5% was a stupid 7s progress bar animation on the relay stats card. I've also noticed that Hollow suddenly started using literally 900 MB of RAM out of nowhere! Turns out, the Impeller rendering that Flutter team made a new default on v3.47 doesn't have the direct Vulkan rendering for Windows/Linux yet, as I was talking about it previously, but I didn't expect it to turn out this badly! Reverted back to Skia, the RAM consumption shold be around 250 MB now, which is still much better than Electron apps, in my opinion.\n\nAlso, we've added avatar frames! Full support of aPNG (animated) format too! You can literally download some Steam avatar frame from their points shop as the file and apply in Hollow and it would work perfectly. I tested one with spinning cats, it looked cool. Overall, lessons learned, performance is now better and it's time to never repeat it again! Better learn on mistakes than never admitting them. Enjoy!"
+  },
+  {
+    "id": "2026-08-19-v0100",
+    "date": "August 19, 2026",
+    "title": "v0.10 - Screen Share Forwarding, Mobile Audio Devices, Interface Sounds & Flutter 3.47",
+    "body": "Probably one of the harshest updates shipped so far... in a nutshell, the screen share bandwidth logic works differently now. It's not encoded with one copy per viewer, which could have simply destroyed your upload bandwidth with a higher number of viewers. Now, you simply send one copy to the forwarder on the relay, which simply fans out the encrypted packets to everyone watching. If some can can reach directly (P2P), then that other viewer can become a 'servant' by uploading the packets to others, therefore reducing the pressure on the sharer.\n\nAnother optimization is simply that if you have a 4K monitor and stream in 4k60, while all the viewers have 1080p monitor, Hollow will automatically encode at that resolution (FPS is preserved), saving lots of bandwidth for everybody, and serving only to what monitor resolution other peers have. From other stuff, we upgraded the Flutter engine to 3.47 and desktop finally got a proper rendering support... kind of. I then discovered that only shader compilation was eliminated by this but the rendering is still not direct Vulcan as promised (but Mac has Metal, so lucky you, my dear Apple users). But it should feel a bit smoother and better in terms of performance.\n\nCreate more issues on the GitHub page, share your feedback and thanks for using Hollow! Doing my best, as always... even if it's hard sometimes."
+  },
+  {
+    "id": "2026-08-04-v094",
+    "date": "August 04, 2026",
+    "title": "v0.9.4 - Screen Share Watching, Voice Hotkeys, Link Previews, Channel Access & Portable Mode",
+    "body": "Hi! Honestly, I think that there should be in-app changelog rather than this small news section card, but it is what it is, for now. Screen shares are now opt-in, Linux Wayland window sharing works, push-to-talk, enhanced link previews, server channels gate by labels, etc. Everything in the [changelog](https://github.com/VitalikPro13/HOLLOW/blob/main/changelog.txt), so have fun! Also, the relay got a free upgrade to 1 Gbps port, so now it can handle more users on scale. Thanks!"
+  },
+  {
+    "id": "2026-07-30-v090",
+    "date": "July 30, 2026",
+    "title": "v0.9 - GIFs, Stickers, Server Banners & Voice Encryption Fix (BREAKING for voice channels)",
+    "body": "Hello! One BREAKING change in voice channel encryption, so make sure to upgrade your client for the fix to apply! Besides it, GIFs with stickers are now available through KLIPY, and you can even bring your own API key if you want. Servers now support banners (both static and animated) and also support for animated icons. The system for media was reworked for better support overall. Check out the [changelog](https://github.com/VitalikPro13/HOLLOW/blob/main/changelog.txt) for details and enjoy! Shoutout to everybody who creates issues on bugs and suggestions, you're the best!"
+  },
+  {
+    "id": "2026-07-25-v085",
+    "date": "July 26, 2026",
+    "title": "v0.8.5 - BREAKING CHANGES: security patches, bug fixes, accessibility improvements",
+    "body": "UPDATE THE CLIENT IMMEDIATLY IF YOU'RE BELOW 0.8.5 VERSION! This release has really important fixes on security and older clients are NOT compatible with this new version, so you can't establish a connection between those! More info about that later. Also, this update includes adding the ability to adjust the font size and layout of the client. Use it in Accessibility -> Settings. Thanks!"
+  },
+  {
+    "id": "2026-07-20-v081",
+    "date": "July 20, 2026",
+    "title": "v0.8.1 - Noise Suppression, Voice Chain Completion & Screen Share Quality",
+    "body": "Hey! This update includes some new additions like noise suppression and voice enhancement improvements, but also fixes lots of nasty bugs and even improves screen sharing. We patched WebRTC engine, so now it actually knows how to properly encode the stream for the selected quality. Plus some other additional stuff that you look [right here.](https://github.com/VitalikPro13/HOLLOW/blob/main/changelog.txt)\n\nAlright, that's all I have, for now. Have a great day!"
+  },
+  {
+    "id": "2026-07-15-v080",
+    "date": "July 16, 2026",
+    "title": "v0.8 - Offline Delivery, Custom Emotes, Conferences, Mobile Screen Share & Moderation",
+    "body": "Hello hello! Well, it's been 3 weeks since the last release, but this one is definitely worth it. We did lots of new stuff: custom emojis, Offline Delivery, conferences, saved messages, block/reports, moderation, profile showcase, mobile screen share+audio, links with invites, optimization; tons of fixes across multi-device, friends etc. Full detailed changelog for every version is [always here.](https://github.com/VitalikPro13/HOLLOW/blob/main/changelog.txt)\n\nPlease test the new features and write your feedback! I'll try my best to respond to everything. Take care!"
+  },
+  {
+    "id": "2026-06-27-v071",
+    "date": "Jun 27, 2026",
+    "title": "v0.7.1 - Screen Share Audio on Mac, Accessibility & Data Channel Fixes",
+    "body": "I realized that multi-device literally broke almost everything in terms of device ID mismatches, so that's why some stuff weren't working. Screen share audio should now work on both Windows and macOS! Other improvements include adding full Accessibility support (per [App Store Accessibility labels](https://developer.apple.com/help/app-store-connect/manage-app-accessibility/overview-of-accessibility-nutrition-labels/)) and WebRTC version upgrade for security with stability. You can read full details in the [changelog.](https://github.com/VitalikPro13/HOLLOW/releases/tag/v0.7.1-alpha) Thanks!"
+  },
+  {
+    "id": "2026-06-24-v070",
+    "date": "Jun 24, 2026",
+    "title": "v0.7 - Multi-Device Fixes, Channel Encryption Hardening & Storage Manager",
+    "body": "Hey! Well, I guess that every single time a big feature is implemented, there will always be a bug that would just make you crash out. But it's fixed, multi-device support is now more stable and doesn't break your Friends or member rendering inside server chat.\n\nWhat I need is definitely implement the proper inside-app changelog instead of listing features here... oh well, then I'll use all the full power of markdown, so just [press me here](https://github.com/VitalikPro13/HOLLOW/releases/tag/v0.7.0-alpha) and you will have the full list. You're welcome!"
+  },
+  {
+    "id": "2026-06-20-v060",
+    "date": "Jun 20, 2026",
+    "title": "v0.6 - Multi-Device Sync, Code Signing & Push Notifications",
+    "body": "Hello! This was probably the hardest release in terms of scale. Absolutely MASSIVE amount of work and time put into making it convenient and without compromising privacy.\n\n- First off, now you can sync between devices! Head to Security tab in Settings and find the section on device linking. If both devices are online, you both get data. If not, then nobody. Manual syncing on friends/servers is available.\n\n- Windows builds are now officially signed! Always check that the files have valid signatures and only download from official website!\n\n- Push Notifications for both Android/iOS. They're empty and just wake up the app in the background to securely fetch the messages. Apple/Google never see any data, not even ciphertext.\n\n- Other improvements like new Help Center and fixes.\n\nI'm really happy how everything turned out. Give as much feedback as you can and wait for more updates. Thanks!"
+  },
+  {
+    "id": "2026-06-07-v050",
+    "date": "Jun 7, 2026",
+    "title": "v0.5 — macOS Release, Cross-Platform Auto-Updater & Mobile Port",
+    "body": "Hi! With a miracle, I got my hands on macOS and successfully packaged it with proper signing! Now it's freely available to download and auto-updater works without any issues. Mobile porting is also finished, Android is working great together with push notifications. Some of the new features:\n\n- Temporary nicknames for friend requests (relay-scoped, ephemeral)\n\n- Mic gain slider\n\n- DM call voice activity animation\n\n- Offline peer profile fetching\n\n- Engine upgrade and encryption stability improvements\n\nThis was a massive amount of work, but we did it! I feel like that we need to add the syncing between mobile and desktop identities. Cool idea, but implementation would probably take a while. Don't worry, I'll think of something. Stay tuned and don't forget to write your feedback!"
+  },
+  {
+    "id": "2026-05-26-v042",
+    "date": "May 26, 2026",
+    "title": "v0.4.2 — Identity Protection Patch",
+    "body": "Probably one of the funniest thing that happened to me. I got locked out of my own identity :D Yup, I'm definitely one of the greatest engineers of all time. Apparently the Windows DPAPI protection is vulnerable when you write it raw instead of the proper Credential Manager. Now it's fixed, but it teaches a good lesson once again - ALWAYS backup your passwords/phrases/data.\n\n I also redesigned the password protection too. You can protect the identity with a password instead of that OS one (+ optionally the client itself). Everything is in the Security tab in Settings. Have fun!\n\n P.S. This is unacceptable for production, but since we're in alpha - I can do it, but I definitely should be more careful next time with something like this. Will learn and do better!"
+  },
+  {
+    "id": "2026-05-25-v041",
+    "date": "May 25, 2026",
+    "title": "v0.4.1 — Public Channels, Identity Protection + MORE!",
+    "body": "Hi! Shout out to [rambros3d](https://github.com/VitalikPro13/HOLLOW/issues/9) for suggesting about implementing the Public Channels! It's fully working, automatic, and allows to easily read server channels simply from the server ID or join link. You don't need to even create an identity! Works inside the app and in [web version.](https://hollow.anonlisten.com/)\n\n The app has kind-of native screen capturing (finally), identity at-rest protection against someone stealing your files (you can even set a password to lock your identity!), and as some always say: 'Bug fixes and improvements' Well, it's true, so thanks for reading!"
+  },
+  {
+    "id": "2026-05-20-v040",
+    "date": "May 20, 2026",
+    "title": "v0.4.0 — Native Capture, Mobile Port & Optimization",
+    "body": "Hello there! It's been a little while since the last update, but what a ride... I was basically fighting for 3 days straight with Windows screen capture audio because the quality was an abysmal trash. I tried literally everything but only one of the most craziest ideas actually helped - literally using our own .exe recorder that captures the audio packets, sends them all encrypted using the WebRTC data channel, and use the same .exe to play them back. AND LATENCY IS STILL AT MINIMUM!\n\n I will experiment with it even more for the screen capture itself, but this is a BIG day for Windows users! Including me:) MacOS will come soon, I still want to do some other stuff and hopefully that I'll make it happen. Bug fixes, optimizations etc. etc. You got the point."
+  },
+  {
+    "id": "2026-05-09-v031",
+    "date": "May 9, 2026",
+    "title": "v0.3.1 — Performance (again)",
+    "body": "This was supposed to be the proper v0.3, but this version focuses more on the performance optimization on the UI side (what you feel as a user) and backend. Lots of fixes, the app should feel faster now because apparently there were lots of bad practices like constant rebuildings of the UI when not needed.\n\n I wanted to focus on new features, but like... if the app works like ****, then what's the point of those features, right? No worries, all lessons from optimizations are learned, so I won't repeat them again! New stuff coming soon. Thanks!"
+  },
+  {
+    "id": "2026-05-06-v030",
+    "date": "May 6, 2026",
+    "title": "v0.3.0 — Performance & Quality Overhaul",
+    "body": "Over 60+ fixes across the entire app... my goodness. In short, tons of bugs and scailability issues + performance problems. Well, not it's fixed! The app keeps getting better every day, all for you! Full changelog [here.](https://anonlisten.com/hollow/releases/030_QA.txt)"
+  },
+  {
+    "id": "2026-05-04-v020",
+    "date": "May 4, 2026",
+    "title": "v0.2.0 — Roles, Mentions & More",
+    "body": "Hey everybody! We're back once again with some good updates. Roles were completely reworked with some additional fixes. Also, apparently I forgot to add 'Leave server' option... well, v0.1.0 won't be available cause it's breaking changes, so yeah.\n\n Like, I think that we can work this way. If there are breaking changes, then better update and remove the ability to downgrade, but if it's non-breaking - then no need to. Alright, enough of my yapping. Enjoy the update!\n\n Release notes:\n\n- **Roles & permissions system** — Owner/Admin/Moderator/Member power roles, permission editing gated by tier, leave server, bans\n\n- **Labels** — cosmetic labels with profile card badges, self-service picker, stable ordering\n\n- **@Mentions** — inline mention highlighting with autocomplete, notification badge support\n\n- **Invisible status** — appear offline while staying connected\n\n- **Twitch profile sync** — Twitch badge on DM profiles, sync fix on both DMs/servers"
+  },
+  {
+    "id": "2026-05-02-public-alpha",
+    "date": "May 2, 2026",
+    "title": "Hollow is now in public alpha!",
+    "body": "I'm so happy, you just can't believe it! If you want to know all the features, then check out the main overview video of the project on my [YouTube channel](https://www.youtube.com/watch?v=qsXc-hJizsQ)\n\n Full End-to-End Encryption everywhere, file sharing, DMs and servers (also, the ability to allow only your Twitch followers to join one!), simple built-in auto-updater, so you can be up-to-date with all the latest features.\n\n I would love to hear your feedback, so please write to feedback@anonlisten.com or simply post your comments on my [TwitterX](https://x.com/Anon_Listen). Have fun!"
+  }
+]
