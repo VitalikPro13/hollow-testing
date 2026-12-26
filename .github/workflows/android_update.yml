@@ -1,0 +1,117 @@
+# Proof for track fdroid/openssl: an x86_64 phone on the published 0.15.3 takes this tree's
+# release APK and reads its old data. Lives only in the test repo, never in HOLLOW.
+name: Android update
+
+on:
+  push:
+    branches: ['android-run/**']
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HOLLOW_RUST_TOOLCHAIN: "1.99.1"
+  OLD_URL: https://github.com/VitalikPro13/HOLLOW/releases/download/v0.15.3-beta/hollow-0.15.3-android.apk
+  OLD_SHA: 865a24542bbeb2b7b6488595b28dce7a841147e1d12c801a6fe30d079b11cf97
+
+jobs:
+  apk:
+    name: Release APK, every ABI
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk, install the SDK parts
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          # What this image carries besides the NDK the build names.
+          find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 ! -name 28.2.13676358 -exec sudo rm -rf {} +
+          # sdkmanager ends the pipe early, which is not a failure of `yes`.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;36.0.0' > /dev/null
+          # webcrypto's hook looks for cmake and ninja here and reads no variable.
+          mkdir -p "$HOME/Android" && ln -s "$ANDROID_HOME" "$HOME/Android/Sdk"
+          rustup toolchain install "$HOLLOW_RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$HOLLOW_RUST_TOOLCHAIN"
+          df -h /
+      - name: Install Flutter
+        run: bash scripts/ci_install_flutter.sh
+      - name: Build with the release script
+        run: |
+          # Firebase needs the file to exist; push is not part of this proof.
+          cat > android/app/google-services.json <<'J'
+          {"project_info":{"project_number":"1","project_id":"none","storage_bucket":"none"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.anonlisten.hollow"}},"oauth_client":[],"api_key":[{"current_key":"none"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}
+          J
+          sed -i 's/^version: .*/version: 0.16.0+75/' pubspec.yaml
+          # A machine set up for another OpenSSL must not matter.
+          export OPENSSL_NO_VENDOR=1 OPENSSL_LIBS=ssl OPENSSL_STATIC=0 OPENSSL_DIR=/usr OPENSSL_LIB_DIR=/usr/lib/x86_64-linux-gnu OPENSSL_INCLUDE_DIR=/usr/include
+          bash scripts/build_android_release.sh --unsigned
+          df -h /
+          unzip -l installer/Output/*-unsigned.apk | grep 'lib/' 
+          if unzip -l installer/Output/*-unsigned.apk | grep -E 'libmdk|libffmpeg|libass|libfvp'; then exit 1; fi
+          sha256sum installer/Output/*-unsigned.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-unsigned
+          path: installer/Output/*-unsigned.apk
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  update:
+    name: Update on an x86_64 phone
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-unsigned
+          path: ${{ runner.temp }}/new
+      - name: Sign both APKs with one throwaway key
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o old.apk "$OLD_URL"
+          echo "$OLD_SHA  old.apk" | sha256sum -c -
+          keytool -genkeypair -keystore throwaway.p12 -storetype PKCS12 -storepass throwaway -alias t \
+            -keyalg RSA -keysize 3072 -validity 30 -dname CN=throwaway
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | tail -1)
+          for p in "old.apk old-t.apk" "$(ls new/*.apk) new-t.apk"; do set -- $p
+            "$bt/apksigner" sign --ks throwaway.p12 --ks-pass pass:throwaway --v1-signing-enabled false \
+              --v2-signing-enabled false --v3-signing-enabled true --alignment-preserved true --out "$2" "$1"
+            "$bt/apksigner" verify --print-certs -v "$2" | grep -E 'scheme|SHA-256'
+            "$bt/aapt2" dump badging "$2" | head -1
+          done
+      - name: Start the phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$sdk/sdkmanager" emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null
+          echo no | "$sdk/avdmanager" create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_6
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
+            -memory 4096 -cores 4 -partition-size 8192 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$ANDROID_HOME/platform-tools/adb" shell getprop ro.product.cpu.abilist
+      - name: Fill 0.15.3, update, read it back
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          python3 -I .github/android_update.py "$ANDROID_HOME/platform-tools/adb" emulator-5554 \
+            "$RUNNER_TEMP/old-t.apk" "$RUNNER_TEMP/new-t.apk" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: update-proof
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/emu.log
+          retention-days: 7
