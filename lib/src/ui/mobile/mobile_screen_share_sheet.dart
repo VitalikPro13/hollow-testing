@@ -1,0 +1,138 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:hollow/src/core/services/android_version.dart';
+import 'package:hollow/src/theme/hollow_spacing.dart';
+import 'package:hollow/src/theme/hollow_theme.dart';
+import 'package:hollow/src/theme/hollow_typography.dart';
+import 'package:hollow/src/ui/components/hollow_button.dart';
+import 'package:hollow/src/ui/components/hollow_toggle.dart';
+import 'package:hollow/src/ui/components/hollow_sheet.dart';
+
+/// What the user picked in the mobile share sheet.
+class MobileScreenShareChoice {
+  final bool shareAudio;
+  const MobileScreenShareChoice({required this.shareAudio});
+}
+
+/// Mobile pre-share options sheet, returning null when dismissed. There is no
+/// source picking on a phone: MediaProjection and ReplayKit capture THE screen
+/// and the OS handles permission.
+Future<MobileScreenShareChoice?> showMobileScreenShareSheet(
+    BuildContext context) {
+  return showHollowSheet<MobileScreenShareChoice>(
+    context: context,
+    scrollControlled: true,
+    builder: (_) => const _ScreenShareSheet(),
+  );
+}
+
+class _ScreenShareSheet extends StatefulWidget {
+  const _ScreenShareSheet();
+
+  @override
+  State<_ScreenShareSheet> createState() => _ScreenShareSheetState();
+}
+
+class _ScreenShareSheetState extends State<_ScreenShareSheet> {
+  bool _shareAudio = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Android exposes SDK_INT only over the platform channel, so it is primed
+    // here. Below Android 10 the audio toggle locks, AudioPlaybackCapture being
+    // unavailable there.
+    if (Platform.isAndroid && AndroidScreenAudioSupport.sdkInt == null) {
+      AndroidScreenAudioSupport.prime().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  String _audioHelperText(bool audioBlocked) {
+    if (audioBlocked) {
+      return 'Sharing audio needs Android 10 or newer. Your screen still '
+          'shares, and your mic stays on so you can talk.';
+    }
+    if (Platform.isAndroid) {
+      return 'Your mic stays on, so you can talk over the shared audio. '
+          'Apps that block capture, like some streaming apps, stay silent.';
+    }
+    return 'Your mic stays on, so you can talk over the shared audio. '
+        'Pick Hollow in the broadcast menu and tap Start Broadcast to begin.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hollow = HollowTheme.of(context);
+    final audioBlocked = AndroidScreenAudioSupport.audioSendBlockedByOldOs;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: HollowSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Share your screen',
+              style: HollowTypography.heading.copyWith(color: hollow.textPrimary),
+            ),
+            const SizedBox(height: HollowSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Share audio',
+                    style: HollowTypography.bodyTouch.copyWith(
+                        color: audioBlocked
+                            ? hollow.textTertiary
+                            : hollow.textPrimary),
+                  ),
+                ),
+                HollowToggle(
+                  value: audioBlocked ? false : _shareAudio,
+                  semanticLabel: 'Share audio',
+                  onChanged: audioBlocked
+                      ? null
+                      : (v) => setState(() => _shareAudio = v),
+                ),
+              ],
+            ),
+            const SizedBox(height: HollowSpacing.sm),
+            Text(
+              _audioHelperText(audioBlocked),
+              style: HollowTypography.bodySmall
+                  .copyWith(color: hollow.textSecondary),
+            ),
+            const SizedBox(height: HollowSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: HollowButton.ghost(
+                    touch: true,
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: HollowSpacing.sm),
+                Expanded(
+                  child: HollowButton.filled(
+                    touch: true,
+                    onPressed: () => Navigator.pop(
+                      context,
+                      MobileScreenShareChoice(
+                          shareAudio: audioBlocked ? false : _shareAudio),
+                    ),
+                    child: const Text('Share'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: HollowSpacing.sm),
+          ],
+        ),
+      ),
+    );
+  }
+}
