@@ -1,0 +1,68 @@
+# Proof for track fdroid/codes: this tree's ordinary arm64 APK, once with its own build number
+# and once with the next one. Lives only in the test repo, never in HOLLOW.
+name: Android chain
+
+on:
+  push:
+    branches: ['android-run/**']
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HOLLOW_RUST_TOOLCHAIN: "1.99.1"
+
+jobs:
+  apk:
+    name: Ordinary arm64 APKs, codes 740 and 750
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk, install the SDK parts
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 ! -name 28.2.13676358 -exec sudo rm -rf {} +
+          # sdkmanager ends the pipe early, which is not a failure of `yes`.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;36.0.0' > /dev/null
+          # webcrypto's hook looks for cmake and ninja here and reads no variable.
+          mkdir -p "$HOME/Android" && ln -s "$ANDROID_HOME" "$HOME/Android/Sdk"
+          rustup toolchain install "$HOLLOW_RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$HOLLOW_RUST_TOOLCHAIN"
+          df -h /
+      - run: bash scripts/ci_install_flutter.sh
+      - name: Build both
+        shell: bash
+        run: |
+          # Firebase needs the file to exist; Google push is not part of this proof.
+          cat > android/app/google-services.json <<'J'
+          {"project_info":{"project_number":"1","project_id":"none","storage_bucket":"none"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.anonlisten.hollow"}},"oauth_client":[],"api_key":[{"current_key":"none"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}
+          J
+          flutter pub get --enforce-lockfile
+          mkdir out
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | tail -1)
+          built=build/app/outputs/flutter-apk/app-release.apk
+          for n in 74 75; do
+            rm -f "$built"
+            flutter build apk --release --target-platform android-arm64 --build-number $n 2>&1 | tee build$n.log
+            if grep -E '^SEVERE:|error occurred in cc-rs|warning: build failed' build$n.log; then exit 1; fi
+            "$bt/aapt2" dump badging "$built" | grep -E "^package|native-code"
+            "$bt/aapt2" dump badging "$built" | grep -q "versionCode='${n}0'"
+            cp "$built" out/ordinary-${n}0-unsigned.apk
+            df -h /
+          done
+          sha256sum out/*
+          for f in out/*.apk; do unzip -p "$f" lib/arm64-v8a/libhollow_core.so | sha256sum; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ordinary-unsigned
+          path: out
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
