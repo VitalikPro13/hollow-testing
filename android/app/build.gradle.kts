@@ -1,0 +1,74 @@
+plugins {
+    id("com.android.application")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // It applies Kotlin itself while gradle.properties keeps android.builtInKotlin=false.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+android {
+    namespace = "com.anonlisten.hollow"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "com.anonlisten.hollow"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Android 9: release APKs are signed APK Signature Scheme v3 only (one signer for
+        // every channel, the release skill), which Android 7 to 8.1 cannot read.
+        minSdk = 28
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            // Unsigned on purpose: scripts/android_signing.ps1 signs release APKs (the
+            // release key's v3 with the lineage from the old key, which Gradle cannot do)
+            // and checks them against android/signing_pins.txt. Debug and profile builds keep
+            // the machine's debug key and are debuggable: no stand-in for a release APK.
+            signingConfig = null
+        }
+    }
+}
+
+// The UnifiedPush connector depends on the JVM `tink` artifact and
+// flutter_secure_storage on `tink-android`: same classes, a duplicate-class
+// build failure. tink-android is the superset (it adds the Android keystore
+// integration secure storage needs), so it alone stays, at the connector's
+// version.
+configurations.all {
+    exclude(group = "com.google.crypto.tink", module = "tink")
+    resolutionStrategy.force("com.google.crypto.tink:tink-android:1.23.0")
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // The OS call session (#154): Telecom's VoIP calls, CallStyle via androidx.core.
+    implementation("androidx.core:core-telecom:1.1.0")
+    testImplementation("junit:junit:4.13.2")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+// Google push lives in a file of its own, which the F-Droid build deletes: their scanner
+// refuses the lines themselves, whatever condition stands around them.
+if (!project.hasProperty("hollow.fdroid")) {
+    apply(from = "play-services.gradle.kts")
+}

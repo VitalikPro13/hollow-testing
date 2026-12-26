@@ -1,0 +1,217 @@
+[package]
+name = "hollow_core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# "rlib" exists solely for the feature-gated `hollow-forwarder` bin below —
+# a [[bin]] target can only link the lib crate through an rlib artifact.
+# Additive: cargokit/FRB consume the cdylib/staticlib exactly as before.
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+# Media forwarder (media forwarding step 3): blind str0m packet relay for
+# SFrame-encrypted screen-share RTP. Phase 1 = the headless `hollow-forwarder`
+# VPS bin; phase 2 embeds the same engine in DESKTOP app builds (viewer-peer
+# forwarders). Desktop app builds enable this via rust/hollow_core/cargokit.yaml
+# (extra_flags) — the deps are target-scoped below so the SAME flag is inert on
+# Android/iOS (str0m/aws-lc never cross-compiled for mobile; the module itself
+# is additionally cfg-gated on not(android/ios) in lib.rs).
+[features]
+forwarder = ["dep:str0m", "dep:toml"]
+# The artist shop's `hollowpack` CLI is NOT a bin of this crate any more: it
+# lives in ../hollow_art, which `#[path]`-includes src/hollowpack.rs and the
+# two encoder modules so it builds (and cross-compiles for the shop's Linux
+# host) without the rest of the node. The module itself stays here because
+# the app's importer needs it.
+
+[[bin]]
+name = "hollow-forwarder"
+path = "src/bin/hollow_forwarder.rs"
+required-features = ["forwarder"]
+
+[dependencies]
+flutter_rust_bridge = "=2.11.1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+# raw_value: an op whose payload this build cannot read is checked against its
+# author's signature over the exact payload bytes (crdt_resync).
+serde_json = { version = "1", features = ["raw_value"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "time", "net", "io-util", "fs"] }
+rusqlite = { version = "0.42.0", features = ["bundled-sqlcipher", "backup"] }
+hex = "0.4"
+sha2 = "0.10"
+bip39 = "2.2"
+dirs = "6"
+getrandom = "0.3"
+# low-level-api: `Account::remove_one_time_key`, so a KeyRequest's key leaves with its slot.
+vodozemac = { version = "0.11.2", features = ["low-level-api", "experimental-session-config"] }
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+crdts = "7.3"
+openmls = "0.9"
+openmls_rust_crypto = "0.6"
+openmls_basic_credential = "0.6"
+openmls_traits = "0.6"
+openmls_memory_storage = "0.6"
+image = { version = "0.25", default-features = false, features = ["webp", "png", "jpeg", "gif", "bmp"] }
+# APNG encoding for Save as: `image` writes only still PNGs. The same release `image` already pulls in.
+png = "0.18.1"
+webp-animation = "0.9"
+# Direct libwebp for animated encodes: webp-animation 0.9 never applies
+# `method` and defaults `segments` to 1, so the animated path could not reach
+# libwebp's own quality knobs at all (see node/webp_anim.rs).
+libwebp-sys2 = { version = "0.1", features = ["0_5", "0_6", "1_2", "demux", "mux"] }
+scraper = "0.26"
+reed-solomon-erasure = "6.0"
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+# Debug builds only: the fleet's extra relay trust anchor (`relay_ca.pem`, ws_client.rs).
+# Both already transitive through tokio-tungstenite at these versions.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+webpki-roots = "0.26"
+futures-util = "0.3"
+aes-gcm = "0.10"
+ed25519-dalek = { version = "2", features = ["pkcs8"] }
+# Wipes raw seed / secret-key buffers on drop (identity/native_identity.rs).
+# Already transitive through ed25519-dalek's own default `zeroize` feature.
+zeroize = { version = "1", features = ["derive"] }
+# Artist shop support credentials: RFC 9474 blind signatures (node/support_rsa.rs).
+# Pinned exactly: the shop signs with the same crate through the hollowpack binary.
+blind-rsa-signatures = "=0.19.0"
+bs58 = "0.5"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+# Packed MLS past epochs (crypto/mls_past.rs); already in the tree through zip and png.
+flate2 = "1"
+argon2 = "0.5"
+# Meeting knock proofs (node/conference.rs); already in the tree through openmls.
+hmac = "0.12"
+# Join-lane sealed boxes (node/sealed_box.rs); both already in the tree through openmls.
+x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
+hkdf = "0.12"
+# Sealed FCM/APNs wakes (crypto/push_seal.rs, RFC 8291) and the app lock tied to the
+# phone's hardware (identity/hw_key.rs: the RFC 9380 hash onto P-256 the Secure Enclave
+# key agrees against): 0.13 is the version already in the tree through openmls; 0.14
+# would pull a second RustCrypto stack.
+p256 = { version = "0.13", features = ["ecdh", "hash2curve"] }
+# Constant-time compares of key material; already in the tree.
+subtle = "2.6"
+# Device-link handshake (node/link_handler.rs): the code's secret half keys a PAKE, so
+# the relay, which sees the other half, gets one guess per attempt (HOL-SEC-002).
+spake2 = "0.4"
+# Pure-Rust Opus (libopus transpiled via c2rust) — decodes screen-share audio
+# packets on mobile. Pure Rust = no cmake/NDK, rides the existing cross-compile.
+unsafe-libopus = "0.2"
+# The capture voice chain (noise suppression, filters, dynamics). The C ABI the
+# capture-processor ports bind lives in src/voice_ffi.rs; the chain and its offline
+# render live in the sibling crate.
+hollow_voice = { path = "../hollow_voice" }
+# Ringtone trim waveform (audio_peaks.rs): pure-Rust decode of the formats the
+# ringtone picker accepts, so it rides every cross-compile with no native lib.
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "ogg", "vorbis", "wav", "pcm", "adpcm", "flac"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# JNI exports for the fork's VoiceBridge.java (see voice_ffi.rs).
+jni = "0.21"
+
+# Forwarder deps are DESKTOP-ONLY: the `forwarder` feature flag is passed to
+# every cargokit platform build (cargokit.yaml has no per-platform switch), and
+# this target scoping is what keeps mobile builds from compiling str0m/aws-lc.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+str0m = { version = "0.21", optional = true }
+toml = { version = "0.8", optional = true }
+
+# TCP_USER_TIMEOUT on the relay socket (node/ws_client.rs); already in the tree through tokio.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+socket2 = { version = "0.6", features = ["all"] }
+
+# The instance-lock probe before an erase (api/recovery.rs): fcntl range locks, as dart:io takes them.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Security_Cryptography", "Win32_Security_Credentials", "Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_ErrorReporting", "Win32_System_Threading", "Win32_Storage_FileSystem"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+# Raw SecItem calls for the data-protection keychain (HOL-SEC-187); already in the tree.
+core-foundation = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
+# Paused clocks for the dial race tests (node::happy_eyeballs).
+tokio = { version = "1", features = ["test-util"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)', 'cfg(image_check_standalone)', 'cfg(fuzzing)'] }
+
+# The screen-share audio codec must run at REALTIME on phones even in DEBUG
+# app builds (debug APK = dev-profile Rust): unoptimized c2rust-transpiled
+# code is 10-50x slower than -O3, and a debug build couldn't Opus-encode music
+# as fast as it played — device-proven 2026-07-04 ("encode backlog" drops →
+# gappy shared audio). Optimizing just this crate keeps dev build times sane.
+# Release builds emit a PDB so a profiler can name Rust functions instead of
+# reporting `hollow_core+0x…`. "line-tables-only" changes NO codegen — same
+# optimisation, same binary behaviour — it only writes symbols alongside.
+# Safe to ship: both the Inno installer (`hollow.iss` Excludes) and the
+# portable zip (`build_release.ps1` $excludeExt) already drop *.pdb.
+[profile.release]
+debug = "line-tables-only"
+
+# Debug builds optimize every DEPENDENCY: Olm, MLS, Ed25519/X25519, AES-GCM,
+# Argon2 and SQLCipher's C code at opt-level 0 slowed every harness test and
+# fleet app. hollow_core itself, the one workspace member, stays unoptimized
+# with full debuginfo for debugging. Dependencies keep file:line backtraces
+# but no variables. The per-crate entries below still win.
+[profile.dev.package."*"]
+opt-level = 2
+debug = "line-tables-only"
+
+[profile.dev.package.unsafe-libopus]
+opt-level = 3
+
+# Image pipeline (avatar/banner/emote WebP): decode (png/fdeflate, zune-jpeg,
+# gif, image-webp), Lanczos3 resize (image), WebP encode (image-webp lossless;
+# webp-animation/libwebp-sys2 lossy + animated). Same dev-profile trap as
+# unsafe-libopus above — unoptimized builds made processAvatar take ~5 seconds
+# per pick, which read as a broken profile editor.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.image-webp]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.gif]
+opt-level = 3
+[profile.dev.package.color_quant]
+opt-level = 3
+[profile.dev.package.webp-animation]
+opt-level = 3
+[profile.dev.package.libwebp-sys2]
+opt-level = 3
+
+# Ringtone waveform decode: same dev-profile trap as the image pipeline, the
+# trim dialog waits on this decode.
+[profile.dev.package.symphonia-core]
+opt-level = 3
+[profile.dev.package.symphonia-bundle-mp3]
+opt-level = 3
+[profile.dev.package.symphonia-codec-aac]
+opt-level = 3
+[profile.dev.package.symphonia-codec-vorbis]
+opt-level = 3
+[profile.dev.package.symphonia-bundle-flac]
+opt-level = 3
+
+# The voice chain (hollow_voice -> hollow_dpdf, nnnoiseless) runs on the REALTIME
+# capture audio thread, 10 ms budget per frame. Same dev-profile trap as
+# unsafe-libopus: unoptimized inference cannot keep up in debug builds.
+[profile.dev.package.hollow_voice]
+opt-level = 3
+[profile.dev.package.hollow_dpdf]
+opt-level = 3
+[profile.dev.package.nnnoiseless]
+opt-level = 3
