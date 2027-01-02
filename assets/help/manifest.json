@@ -1,0 +1,567 @@
+{
+  "version": 1,
+  "title": "Hollow Help",
+  "modules": [
+    {
+      "id": "m0",
+      "title": "Welcome",
+      "subtitle": "What Hollow is, and why it's built this way",
+      "lessons": [
+        {
+          "id": "0.1",
+          "title": "What Hollow is",
+          "sections": [
+            {
+              "text": "Hollow is a chat app: direct messages, servers, voice and video calls, file sharing. The part that makes it different is what's underneath. There is no company server in the middle holding your messages or your identity."
+            },
+            {
+              "text": "Instead, the people in a space host it together, and everything is end-to-end encrypted by default. That means the only infrastructure Hollow runs is a relay that passes encrypted traffic between people. It can't read any of it. It just moves sealed envelopes around."
+            },
+            {
+              "text": "This guide walks through the parts that work a little differently than what you're used to, starting with the most important one: how your identity works."
+            }
+          ]
+        },
+        {
+          "id": "0.2",
+          "title": "How Hollow is different",
+          "sections": [
+            {
+              "text": "If you've used Discord or Telegram, Hollow will feel familiar to use. But three things underneath are genuinely different, and they're worth knowing up front."
+            },
+            {
+              "text": "1. No central server! Members collectively host their servers. There's no company database with your chats in it. If everyone in a space is offline, the space is asleep until someone comes back."
+            },
+            {
+              "text": "2. Your identity is a recovery phrase, not an email and password! You hold it and nobody can reset it, lock you out of it, or hand it to anyone else."
+            },
+            {
+              "text": "3. Everything is encrypted by default! DMs, servers, and calls. Even the relay that connects you only ever sees encrypted noise.\n\nThe trade is straightforward: more privacy and more ownership, in exchange for understanding a couple of new ideas. The rest of this guide covers them."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m1",
+      "title": "Your identity and your data",
+      "subtitle": "The part that makes Hollow different",
+      "lessons": [
+        {
+          "id": "1.1",
+          "title": "Your recovery phrase is your identity",
+          "sections": [
+            {
+              "text": "This is the most important thing to understand about Hollow, so it goes first."
+            },
+            {
+              "text": "When you created your identity, Hollow gave you a 24-word recovery phrase, the same idea as a crypto wallet. That phrase isn't a backup or a \"forgot password\" fallback. It literally is your identity and represents the uniquely generated peer ID. Your identity is an Ed25519 key (a cryptographic keypair), and those 24 words are that key written in a form you can read and store. Write them down on paper and keep them somewhere safe. Do not make a screenshot or sync it to the cloud to not impose any security risks to your identity. If you ever need to see the phrase again, it's under Settings ==> Security."
+            }
+          ]
+        },
+        {
+          "id": "1.2",
+          "title": "Backing up and protecting your identity",
+          "sections": [
+            {
+              "text": "Since your recovery phrase is your identity, backing it up is important!"
+            },
+            {
+              "text": "If your 24-word phrase is secured, you should also use the .hollow export feature. It allows for exporting of your entire identity plus your data into a single `.hollow` file, and import it on a fresh install. This is the easy way to move to a new machine or keep a full snapshot. Treat that file like the phrase: anyone who has it has you. To preserve your entire identity, the .hollow export is the recommended way and easily replaces the traditional \"login\" approach."
+            },
+            {
+              "text": "To stop someone who gets onto your device from opening your identity, Hollow offers at-rest protection functionality such as two locks under Settings ==> Security: a password (which you set and remember), or your operating system's keychain (Windows Credential Manager, macOS Keychain), which unlocks silently when you log in. Both are optional and off by default."
+            },
+            {
+              "text": "Whatever you choose, the rule is the same one from the last lesson: keep your phrase and always make backups. The locks protect the app on your device. The phrase is what brings your identity back if the device/protection password is gone."
+            }
+          ]
+        },
+        {
+          "id": "1.3",
+          "title": "Your profile and how others see you",
+          "sections": [
+            {
+              "text": "Your profile is the public side of your identity like your display name, avatar, and banner. It's separate from your secret key, and it's the part you actually share with people."
+            },
+            {
+              "text": "You can edit it from Settings ==> Profile in the app. Set a display name so people see something friendlier than a peer ID, add an avatar, and optionally a banner (they support animation). Changes sync out to the people you talk to."
+            },
+            {
+              "text": "Keep in mind the split. Your recovery phrase is private and is your identity, while your profile is public and is just how you present yourself. Changing your profile never changes your identity, and sharing your profile never exposes your key."
+            }
+          ]
+        },
+        {
+          "id": "1.4",
+          "title": "Recovery pool (optional)",
+          "sections": [
+            {
+              "text": "This one is optional and a bit advanced, so don't worry about it for everyday use. It solves a specific problem: getting files back after a server dies or disbands."
+            },
+            {
+              "text": "A server's files are stored across its members as erasure-coded shards, which means each file is split into encrypted pieces and spread around (the \"Where your files live\" lesson covers this). While the server is alive, that's fine. But if the server falls apart, no single ex-member holds enough pieces on their own to rebuild the files."
+            },
+            {
+              "text": "A recovery pool fixes that by letting the ex-members combine the shards they each still have. You start a pool for the dead server, share its invite link so other former members can join, and everyone contributes the pieces they're holding. From the combined set, the pool reconstructs as many files as it can. You don't need every piece back, just enough of them."
+            },
+            {
+              "text": "The shards stay encrypted the whole time. When you create/join a pool, the dashboard shows the progress and which files have been recovered as members join and contribute. After a successful combination, every peer gets the full set of restored files. You can find the recovery pool in Archive ==> Vault Files."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "title": "Getting started",
+      "subtitle": "Finding your way around and doing the basics",
+      "lessons": [
+        {
+          "id": "2.1",
+          "title": "Finding your way around",
+          "sections": [
+            {
+              "text": "Here's a quick map of the app so the rest of these guides make sense."
+            },
+            {
+              "text": "Let's start with what you always see on the screen. The top bar is the Friends strip, which also holds this Help panel. It lists all your friends or the ones you add as favourites (see 2.2). The bottom Server strip lists your little profile preview and the Home button on the left, server icons you're part of in the center that you can group into a folder if needed, and the \"+\" button to create/join server with additional panels such as Archive, Downloads, and Settings."
+            },
+            {
+              "text": "The Home tab consists of three columns: your full profile preview on the left, recent conversations in the center, and Network status on the right with additional information such as friends count, relay server stats, news, and the total online count of all connected peers."
+            }
+          ]
+        },
+        {
+          "id": "2.2",
+          "title": "Adding a friend",
+          "sections": [
+            {
+              "text": "Adding someone works a little differently than the apps you're used to. There's no central directory of users, so you add people directly by their address."
+            },
+            {
+              "text": "Press the Add Friend icon from the Friends strip bar on the left. It opens the Friends panel where you can manage all your contacts. You can add them as favourites, therefore replacing the strip bar with only the people you want to see. Or you can unfriend someone, if such unfortunate case is needed. Incoming/Outgoing tabs each hold the respective requests (either you send or receive)."
+            },
+            {
+              "text": "The Add Friend tab is the right place to send friend requests. Simply paste the peer ID or their temporary nickname, press Send Request button and wait until they accept it. Note: you need to be online in order for the other friend to accept your request because there is no server to hold the request for you."
+            },
+            {
+              "text": "Peer IDs are long and definitely nobody wants to write them by hand. For that, you can use the temporary nickname that allows you to grab a nickname that stores in RAM of the relay, so anybody can easily send you a friend request. If you quit the app or the relay restarts, the nickname gets released and anybody can claim it."
+            }
+          ]
+        },
+        {
+          "id": "2.3",
+          "title": "Your first server",
+          "sections": [
+            {
+              "text": "A \"server\" in Hollow is a shared space the members collectively host together."
+            },
+            {
+              "text": "Press the same \"+\" button from the bottom Server strip, think of a name and create the server. After that, you'll see your newly baked space. By defaut, a #general chat is created and you can easily manage everything from Server Settings (see 4.1). On the left side, you can see the channels list, the center is a chat itself, and the right side is a member panel. The top headers are simple: the left holds the server's name, join link/Storage Dashboard (allows to set the retention policy for messages)/Server Settings buttons; the center holds the channel data/status and useful stuff like search, toggle member panel or a Split View screen (you can be in two servers/DMs chats at the same time)."
+            },
+            {
+              "text": "Since members host everything, the server lives as long as someone is online. If everybody is offline, it simply stays shut until someone returns but it's not deleted (everybody holds the data together)."
+            }
+          ]
+        },
+        {
+          "id": "2.4",
+          "title": "Sending your first message",
+          "sections": [
+            {
+              "text": "Pick a friend or a server, then you can send the messages. The bottom strip in the chat area holds a file picker, voice message recorder, input bar and the send button. Chat itself has additional small actions when you hover over a message (long-press on mobile): copy, reactions, reply, message proof, pin, edit, delete (some might be restricted per server rules)."
+            },
+            {
+              "text": "Everything in chats is encrypted. Direct messages use Olm (the Double Ratchet protocol, Matrix implementation). Servers use MLS (RFC 9420, a modern protocol built for encrypting large groups efficiently). It's always on."
+            },
+            {
+              "text": "On top of encryption, each message is cryptographically signed with your key. That's what message proof is: a proof it really came from that person and wasn't faked or altered. It's also why a faked screenshot of someone \"saying\" something won't hold up. You can check a signature yourself using the tool under Settings ==> Security."
+            }
+          ]
+        },
+        {
+          "id": "2.5",
+          "title": "App settings",
+          "sections": [
+            {
+              "text": "These are your personal app settings, separate from any server's settings. They live in the main Settings, and they only affect your copy of the app."
+            },
+            {
+              "text": "Profile tab allows you to edit your appearance: avatar, banner, display name, status and about me."
+            },
+            {
+              "needs": "twitch",
+              "text": "You can also securely connect your Twitch account there, which allows access to servers that have a Twitch gate enabled (useful for streamers to hold real communities that are actually following them)."
+            },
+            {
+              "text": "System tab is where you can customize the client itself: pick a theme or make your own, set a background, disable animations, appear invisible or have the app minimized to tray on close, turn automatic downloads on or off, set the cache size limit, image quality, voice & video settings, custom ringtone and keyboard shortcuts."
+            },
+            {
+              "text": "Security tab lets you set an App Lock to protect your identity or enable the device protection (same but against someone copying your identity), security phrase, identity backup and a signature verification tool."
+            },
+            {
+              "text": "Updates shows the current app version. On a computer Hollow also checks for a new one on every launch, so you'll see a little update icon below the news block on Home tab."
+            },
+            {
+              "text": "About tab just shows the stuff like developer contact info, social pages and legal docs (privacy policy, terms of use and open-source licenses)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "title": "Talking to people",
+      "subtitle": "Calls, voice, screen sharing and files",
+      "lessons": [
+        {
+          "id": "3.1",
+          "title": "Voice and video calls",
+          "sections": [
+            {
+              "text": "Hollow does one-to-one calls and group voice channels, with voice, video, or both. Calls connect peer-to-peer where possible, and the media is encrypted with SFrame (RFC 9605, a modern protocol made specifically for real-time audio and video)."
+            },
+            {
+              "text": "To start a call in Direct Messages, select your friend, and if they're online, simply press the Call button from the right side of a top header. When they pick up, you can talk with each other or use additional controls: mute/deaf/camera toggles, screen share button and a recorder (records your entire screen with audio)."
+            },
+            {
+              "text": "To use Voice Channels, select a server and from the channel panel on the left, simply click on the available VC you'd like to join. The controls are almost the same as in DMs but without the recorder."
+            },
+            {
+              "text": "Because calls are end-to-end encrypted, the relay never hears any audio or sees any video content like camera and screen sharing."
+            }
+          ]
+        },
+        {
+          "id": "3.2",
+          "title": "Screen sharing",
+          "sections": [
+            {
+              "text": "You can share your screen during a call, which is useful for showing something off or getting help with a problem. It works on every platform Hollow runs on, in both directions, and you can share your audio along with the picture."
+            },
+            {
+              "text": "As said in 3.1, press the Screen Share button from the control panel of a call (right side of top header in a Direct Messages with a friend or a Voice Channel in a channel list on the left in a server). Select what you want to share (screen or a specific window), the resolution with frame rate of it, and the audio sharing."
+            },
+            {
+              "text": "Then, click Share and you will see the preview of your own screen. The other peer will see it and hear the audio if you enabled it."
+            },
+            {
+              "text": "A small thing worth knowing on desktop: if you share a single window instead of the whole screen, only that app's audio is captured, and sharing the whole screen leaves out Hollow's own sound so you don't hear yourself echo. This per-app audio picking is a Windows and Linux thing. On macOS, sharing audio needs macOS 13 or newer, older versions still share the picture but grey out the audio toggle."
+            },
+            {
+              "text": "Like calls, the shared screen is encrypted end to end, so the relay never sees the picture or hears the audio. Phones can share too: on Android and iOS you can send your screen with system audio, and receive someone else's, the same as on desktop. If anything misbehaves on your particular setup, test it out and report it to the developer."
+            }
+          ]
+        },
+        {
+          "id": "3.3",
+          "title": "Sending files and images",
+          "sections": [
+            {
+              "text": "Drag a file into the chat, or use the attach button, to send it. Images show inline. Other files arrive as attachments the other person can download."
+            },
+            {
+              "text": "Files transfer peer-to-peer and encrypted, the same as your messages. Hollow sends files up to 34 MB. In a direct message a larger file can go through your own storage box (see 5.6)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m4",
+      "title": "Running a server",
+      "subtitle": "Setting up and managing a server you own",
+      "lessons": [
+        {
+          "id": "4.1",
+          "title": "Server settings tour",
+          "sections": [
+            {
+              "text": "After you created a server (see 2.3), it is time to look into the settings of it. Press the gear icon from the top left header to enter the Server Settings."
+            },
+            {
+              "text": "Overview holds general information about the server such as avatar, name, description, access (making server private or limiting the N amount of members), import/export server template (server structure like channel list, roles or labels), server ID, and your specific server nickname."
+            },
+            {
+              "needs": "twitch",
+              "text": "Twitch verification is there too. It limits the server to, for example, only followers or subscribers of a specific Twitch channel."
+            },
+            {
+              "text": "Notifications is where you can change the notifications for all channels or specific ones. The Danger tab lets you leave the server (or delete it if you're the owner)."
+            },
+            {
+              "text": "For a deeper dive into the other settings, check the next lessons from this module."
+            }
+          ]
+        },
+        {
+          "id": "4.2",
+          "title": "Channels and categories",
+          "sections": [
+            {
+              "text": "Channels are the rooms inside your server, and categories are the groups you sort them into. Select the Channels tab from Server Settings."
+            },
+            {
+              "text": "Break allows you to add a simple divider between the categories and channels. Category is like a folder that can hold your channels (useful for organizing). Channel itself (either text or voice) is the heart of your server. You can create multiple channels, sort them however you like and easily change their name or delete them."
+            },
+            {
+              "text": "If you want to change who can view or write in the channel (permissions for such), click the channel to open its settings and use the Who can see it and Who can post dropdown lists. Choose who you want to have access to viewing or writing in specific channel, and you're done."
+            }
+          ]
+        },
+        {
+          "id": "4.3",
+          "title": "Roles and permissions",
+          "sections": [
+            {
+              "text": "Roles decide what people can do in your server. Hollow keeps this simple with four power roles, plus labels that can open single channels."
+            },
+            {
+              "text": "The four power roles are Owner, Admin, Moderator, and Member, in descending order of what they can do. Owner has everything. Admins can manage most of the server. Moderators handle day-to-day moderation. Members are everyone else. You can adjust exactly which permissions each role gets in the Roles tab."
+            },
+            {
+              "text": "Editing is tier-gated, which means you can only grant or change permissions at or below your own level. This stops a moderator from quietly handing themselves owner powers. Labels are colored badges on someone's profile, and a channel can ask for one before it lets people in. Staff hand out access labels. Anyone can pick a cosmetic label on their Profile page in the server settings. You make labels on the Labels page there."
+            }
+          ]
+        },
+        {
+          "id": "4.4",
+          "title": "Members and moderation",
+          "sections": [
+            {
+              "text": "The Members tab is where you see who's in the server and take moderation actions, according to your role."
+            },
+            {
+              "text": "Depending on your permissions you can assign roles, remove (kick) someone, or ban them. These actions respect the same tier rules as permissions, so you can't act on someone above your own level. If you don't want new members or make the server private, use the Overview tab (the Access section)."
+            }
+          ]
+        },
+        {
+          "id": "4.5",
+          "title": "Muting, slow mode and media-only channels",
+          "sections": [
+            {
+              "text": "Beyond roles, Hollow gives you three everyday moderation tools for keeping a channel civil: muting a member, slowing a channel down, and restricting a channel to media only. None of them touch history, they only change what's allowed from now on."
+            },
+            {
+              "text": "Muting stops a member from sending messages anywhere in the server while still letting them read along. Open the Members tab in Server Settings, press the three-dot menu on someone's row, and pick Mute Member. You can make it timed (10 minutes, an hour, a day, a week) or permanent, and a timed mute lifts itself with no action from you. Muting is Owner and Admin only, and you can't mute anyone at or above your own rank, the same tier rule as kick and ban. Active mutes gather in a Muted section at the bottom of the Members list, each with the time left and an Unmute button. The muted person sees a small banner on their input bar telling them they're muted and, for a timed mute, how long is left."
+            },
+            {
+              "text": "Slow mode puts a per-channel cooldown between messages, which calms a busy channel down without anyone having to babysit it. Set it from the Channels tab in Server Settings, using the little timer chip on a text channel row (Off, 5s, 10s, 30s, 1m, 5m, 15m, or 1h). Anyone with Manage Channels (Moderator and up) can set it, and Moderators, Admins, and the Owner are never throttled by it, only regular Members wait. A throttled member sees a short countdown near the input before they can send again."
+            },
+            {
+              "text": "A media-only channel accepts only images, GIFs, and videos, no plain text and no other file types. It's handy for gallery or clips channels where you want pictures, not chatter. Toggle it with the image icon on a text channel row in the Channels tab (Moderator and up), and the file picker in that channel automatically narrows to the media types it accepts. Captions are fine as long as they ride along with a media file."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m5",
+      "title": "Storage, vault and your data",
+      "subtitle": "Where things live, and taking your data with you",
+      "lessons": [
+        {
+          "id": "5.1",
+          "title": "Where your files live (vault and storage)",
+          "sections": [
+            {
+              "text": "Since there's no central server, your files have to live somewhere distributed. Hollow handles this in two ways, and you mostly don't have to think about it."
+            },
+            {
+              "text": "All Direct Messages and servers with fewer than 6 members use the Full Replication mode (full file copies). Servers that have 6+ members use Erasure Coding mode that splits data into pieces (shards) and spreads across members, so the file survives even if some of those members go offline. You don't need all the pieces back to rebuild a file, just enough of them. The sender's device normally keeps the whole file as well. Each device keeps files other people post in servers only up to a limit, and removes the ones you haven't opened for longest. You can change it under Server media limit in Settings, Files & storage."
+            },
+            {
+              "text": "The practical upshot: your shared files are spread across the people in a space rather than sitting on a company hard drive. You can see your storage situation in the Storage Dashboard of each server if you're curious about what's being kept."
+            }
+          ]
+        },
+        {
+          "id": "5.2",
+          "title": "Your archive and exporting your data",
+          "sections": [
+            {
+              "text": "Since your messages are stored in your own local encrypted database, your data is genuinely yours, and Hollow lets you take it with you."
+            },
+            {
+              "text": "The Archive lets you view and export your conversations. Select a friend you talked with and you will see the full conversation history. You can also check a specific channel of a server where you hold the data and also view it."
+            },
+            {
+              "text": "You can export each conversation into '.hollow-archive' file and use Imported Archives tab to load such archive. It's useful if you want somebody to look at it, maybe gather evidence with signatures etc."
+            }
+          ]
+        },
+        {
+          "id": "5.3",
+          "title": "Notifications and push",
+          "sections": [
+            {
+              "text": "Hollow can notify you about direct messages and channel activity, and you can tune what you get notified about in the notification settings, per server and per channel."
+            },
+            {
+              "text": "On mobile, push notifications wake your phone for new messages even when the app is closed. The push itself carries no message content. It's just a nudge that tells your phone to wake up and fetch the real (encrypted) message itself. Apple and Google never see what was said, only that something arrived."
+            },
+            {
+              "text": "Push is a mobile thing. On desktop there's no always-on push service, so a desktop Hollow picks up messages when the app is next open and connected. You won't miss them while you were away, though: the relay holds your encrypted messages and hands them over when you reconnect (see 6.1). You will also receive local notifications if the app is backgrounded (in a tray)."
+            }
+          ]
+        },
+        {
+          "id": "5.4",
+          "title": "Self-hosting the relay",
+          "sections": [
+            {
+              "text": "The relay (the one piece of infrastructure that passes encrypted traffic between people) is open source, and the relay address is configurable."
+            },
+            {
+              "text": "That means you're not locked to the default relay. You can point Hollow at a different one, including the one you run yourself, by changing the relay domain in the app. Since the relay only ever sees encrypted noise, this is about who carries your sealed envelopes, not about who can read them."
+            },
+            {
+              "text": "Note: self-hosted relays are isolated from the official network, so if someone is on custom relay and someone is on official one, you can't communicate. Federation is not supported by design because someone can add logging or manipulate the relay in a bad way, potentially causing damage or disrupting the service to everybody."
+            },
+            {
+              "text": "If you want to run an isolated relay network yourself, check the docs [here.](https://github.com/VitalikPro13/HOLLOW/blob/main/relay-uws/README.md) For everyday use, the default relay works fine and you can ignore this entirely."
+            }
+          ]
+        },
+        {
+          "id": "5.5",
+          "title": "Your own storage box",
+          "sections": [
+            {
+              "text": "A storage box is a computer you run, at home or rented, with hollow-blobd on it. It keeps copies of the files you send in direct messages, so your other devices and the friends you choose can get them while your phone or computer is off. It also lets you send direct message files larger than 34 MB."
+            },
+            {
+              "text": "To connect one, open Settings, then Storage box, on a computer. First run hollow-blobd setup-token on the box. It prints a setup token and the box's fingerprint. Hollow reads the fingerprint from the box itself and shows it to you. Connect only if the two match. After restoring from your recovery phrase you connect the same box again without a token. Run hollow-blobd node-key there to see its fingerprint."
+            },
+            {
+              "text": "If the box later answers with a different key, Hollow stops using it and says so. Reinstalled it yourself? Compare the new fingerprint with what hollow-blobd node-key prints, then trust the new key. If you didn't, someone else may be answering at that address, so leave it."
+            },
+            {
+              "text": "Settings, Storage box also shows whether the box answers, how full it is and the largest file it takes. Test connection checks it right away. On a phone you can read the same page, but connecting, changing and removing a box is done on a computer."
+            },
+            {
+              "text": "An address that only works in your home network is fine for your own devices while they are at home. Friends can't reach it, and Hollow warns you when it sees such an address."
+            },
+            {
+              "text": "In Settings, Security, Privacy you choose which friends may use your box: nobody, all friends or the friends you pick. Each of them gets an offer in your conversation and decides. With all friends you can still leave someone out, there or in their profile. Offers from friends work the same way, and Hollow can ask you each time, accept them all or turn them all down. Whoever runs a box sees the IP address of anyone who downloads from it."
+            },
+            {
+              "text": "A friend's profile shows whether your box works for them and theirs for you. Hollow learns that only from real downloads and from what your friend's app reports, and never checks a friend's box in the background."
+            }
+          ]
+        },
+        {
+          "id": "5.6",
+          "title": "Sending large files",
+          "sections": [
+            {
+              "text": "Hollow sends files up to 34 MB. With your own storage box connected (see 5.5) you can send larger ones in direct messages and in Saved messages, up to the limit set on the box. Server channels stay at 34 MB."
+            },
+            {
+              "text": "Attach the file as usual. If it can't go, Hollow tells you why before anything is sent. A large file reaches a friend only through your box, so they have to accept your offer to use it first."
+            },
+            {
+              "text": "Under the file you first see that Hollow is preparing it, then how much of it has been copied to your box. Keep Hollow open until the copy is done, because nobody can download the file before that. If you quit in the middle, Hollow asks first. The next time you open the app, a copy continues from where it stopped, and a file that was still being prepared starts over. Android keeps copying in the background and shows a notification. An iPhone copies only while Hollow is open, and a file you leave before Hollow has prepared it is sent the next time you open the app."
+            },
+            {
+              "text": "A call slows the copy down so that you can still hear each other. It speeds up again when the call ends."
+            },
+            {
+              "text": "Whoever gets the file taps it to download it, and can start watching a video before all of it has arrived. A full box drops its oldest copies. A large file that nobody downloaded in time has to be sent again."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m6",
+      "title": "Living with a serverless network",
+      "subtitle": "The honest trade-offs of owning your own data",
+      "lessons": [
+        {
+          "id": "6.1",
+          "title": "Why a message sometimes waits",
+          "sections": [
+            {
+              "text": "This used to be the behavior most likely to surprise someone coming from a normal chat app. It's gentler now than it was, but it's still worth understanding rather than running into it unprepared."
+            },
+            {
+              "text": "If the other person is online, your message arrives right away, sent directly and encrypted. That's the normal case, on every platform."
+            },
+            {
+              "text": "If they're offline, the relay now holds your encrypted message for them and delivers it the moment they reconnect. This works even if you go offline before they come back, so you no longer have to both be online at the same time. The relay is just holding a sealed envelope it can't read and handing it over on their next connect. This is on by default and keeps messages for 3 days."
+            },
+            {
+              "text": "Each person controls this for their own account under Settings ==> Network ==> Offline Delivery, where they can turn it off or pick how long messages wait for them (1, 3, or 7 days). On mobile, a push also wakes the phone so the fetch happens even with the app closed (see 5.3)."
+            },
+            {
+              "text": "There's one honest edge case left. If the recipient has turned offline delivery off, and they're offline, and you go offline too before they return, the message waits until you're both reachable again. With the default settings, though, the model is simply: people get your message when they're next online, whether or not you're still around."
+            }
+          ]
+        },
+        {
+          "id": "6.2",
+          "title": "When a server is asleep",
+          "sections": [
+            {
+              "text": "Since members host their servers together, a server isn't a machine that's always on. It's the people in it."
+            },
+            {
+              "text": "If everyone in a space happens to be offline at the same time, the space is effectively asleep. Nobody is there to serve its history or receive new activity. The moment someone comes back online, it wakes up and syncs."
+            },
+            {
+              "text": "In practice, any space with a few active people stays lively, because someone is usually around. It's only on tiny servers where you'd notice the difference."
+            }
+          ]
+        },
+        {
+          "id": "6.3",
+          "title": "Catching up on history you missed",
+          "sections": [
+            {
+              "text": "When you reconnect after being away, Hollow syncs the messages you missed from the other members who have them. Your local database fills back in automatically."
+            },
+            {
+              "text": "Messages are kept in sync across members using CRDTs, a method for merging everyone's copies without conflicts and without a central authority deciding the order. Each person keeps their own encrypted copy, so the history is held collectively rather than by one server."
+            },
+            {
+              "text": "Servers also get a safety net from the relay. Recent channel messages are held there encrypted, the same way offline direct messages are (see 6.1), so when you open a channel after being away the relay can fill in what you missed even if the members who had it happen to be offline right then. The server's Owner or Admin controls this under Server Settings ==> Overview ==> Offline Catch-Up, where it's on by default and set to hold the last few days (1, 3, or 7)."
+            },
+            {
+              "text": "There's still one honest edge case beyond that window. If you missed some older messages, the relay no longer holds them, and every member who had that particular stretch of history is also offline, that part stays unavailable until one of them comes back to share it. Once someone with the data is online, the gap fills in."
+            }
+          ]
+        },
+        {
+          "id": "6.4",
+          "title": "Files and availability",
+          "sections": [
+            {
+              "text": "Files follow the same logic as history. They live among members rather than on a central drive, so their availability depends on enough of those members being reachable."
+            },
+            {
+              "text": "For a file that was split into pieces and spread across people (see 5.1), you need enough of those pieces back online to reconstruct it, not all of them. So a few people being offline is usually fine. If too many piece-holders are offline at once, Hollow asks the person who sent the file. Their device normally keeps a whole copy, unless they cleared it or their storage limit pushed it out. If they're offline too, or the copy is gone, the file has to wait for more piece-holders."
+            },
+            {
+              "text": "When the people holding the pieces come back, the file becomes available again. Nothing is lost, it's just waiting on enough of the network to be present, the same as everything else in a distributed system."
+            }
+          ]
+        },
+        {
+          "id": "6.5",
+          "title": "No resets, by design",
+          "sections": [
+            {
+              "text": "As from the lessons 1.1 and 1.2, there is simply no way to reset a password or get your identity back in case of it being lost. We can't email you, verify your identity or do anything at all because we store nothing."
+            },
+            {
+              "text": "Your identity is your responsibility: your security phrase, your data and what you do. We recommend to always export your identity using the Identity Backup under Settings ==> Backup to keep all your messages, friends, and servers intact. This is the easiest way to have all your data with you."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
