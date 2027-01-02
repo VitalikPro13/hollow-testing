@@ -1,0 +1,17 @@
+import("../webrtc.gni")
+
+# Harness for hollow-win-capture.patch (Windows echo reference): the loopback
+# frame converter and the reverse-stream hook's contract. Exit 0 = PASS.
+rtc_executable("loopback_probe") {
+  sources = [ "loopback_probe.cc" ]
+  deps = [
+    "//api/audio:audio_frame_api",
+    "//common_audio",
+    "//rtc_base/synchronization:mutex",
+  ]
+  if (is_clang) {
+    # m150 turns the unsafe-buffers plugin on tree-wide; the wrapper target
+    # drops it the same way.
+    suppressed_configs += [ "//build/config/clang:unsafe_buffers" ]
+  }
+}
