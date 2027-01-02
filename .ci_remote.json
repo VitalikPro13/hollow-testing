@@ -1,0 +1,8 @@
+{
+  "rust": 1,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(/^node::(pool_wire|hbp_auth)::/)",
+  "files": "",
+  "crate": "hollow_core"
+}
