@@ -1,0 +1,8 @@
+{
+  "rust": 1,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(/^config::/)",
+  "files": "",
+  "crate": "hollow_blobd"
+}
