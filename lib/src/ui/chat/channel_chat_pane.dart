@@ -1,0 +1,2677 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:hollow/src/core/friendly_error.dart';
+import 'package:flutter/material.dart';
+import 'package:hollow/src/core/providers/relay_denial_provider.dart';
+import 'package:hollow/src/ui/chat/relay_denied_notice.dart';
+import 'package:hollow/src/ui/chat/file_card_status.dart';
+import 'package:hollow/src/ui/components/hollow_button.dart';
+import 'package:hollow/src/ui/components/hollow_spinner.dart';
+import 'package:hollow/src/ui/chat/older_history_line.dart';
+import 'package:hollow/src/ui/components/hollow_icon_button.dart';
+import 'package:hollow/src/ui/components/hollow_empty_state.dart';
+import 'package:hollow/src/ui/components/overlay_anchor.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hollow/src/core/mention_picks.dart';
+import 'package:hollow/src/core/message_preview.dart';
+import 'package:hollow/src/core/models/channel_chat_message.dart';
+import 'package:hollow/src/core/models/channel_info.dart';
+import 'package:hollow/src/core/moderation_format.dart';
+import 'package:hollow/src/core/models/file_attachment.dart';
+import 'package:hollow/src/core/providers/app_shortcuts_provider.dart';
+import 'package:hollow/src/core/providers/channel_chat_provider.dart';
+import 'package:hollow/src/core/providers/channel_peek_provider.dart';
+import 'package:hollow/src/core/providers/channel_on_screen_provider.dart';
+import 'package:hollow/src/core/providers/link_preview_settings_provider.dart';
+import 'package:hollow/src/core/providers/channel_provider.dart';
+import 'package:hollow/src/core/providers/blocked_users_provider.dart';
+import 'package:hollow/src/core/providers/device_link_provider.dart';
+import 'package:hollow/src/ui/dialogs/report_user_dialog.dart';
+import 'package:hollow/src/core/providers/composer_focus_provider.dart';
+import 'package:hollow/src/core/providers/composer_insert_provider.dart';
+import 'package:hollow/src/core/providers/file_transfer_provider.dart';
+import 'package:hollow/src/core/providers/unsent_files_provider.dart';
+import 'package:hollow/src/core/providers/identity_provider.dart';
+import 'package:hollow/src/core/providers/layout_provider.dart';
+import 'package:hollow/src/core/providers/member_panel_provider.dart';
+import 'package:hollow/src/core/providers/service_providers.dart';
+import 'package:hollow/src/core/providers/split_view_provider.dart';
+import 'package:hollow/src/core/providers/unread_marker_provider.dart';
+import 'package:hollow/src/core/providers/unread_provider.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:hollow/src/core/providers/profile_provider.dart';
+import 'package:hollow/src/core/providers/server_provider.dart';
+import 'package:hollow/src/core/providers/settings_provider.dart';
+import 'package:hollow/src/core/providers/sync_progress_provider.dart';
+import 'package:hollow/src/core/providers/typing_provider.dart';
+import 'package:hollow/src/core/providers/pinned_provider.dart';
+import 'package:hollow/src/core/providers/post_mentions_provider.dart';
+import 'package:hollow/src/core/providers/vault_status_provider.dart';
+import 'package:hollow/src/rust/api/crdt.dart' as crdt_api;
+import 'package:hollow/src/theme/hollow_spacing.dart';
+import 'package:hollow/src/theme/hollow_theme.dart';
+import 'package:hollow/src/theme/hollow_typography.dart';
+import 'package:hollow/src/ui/chat/channel_message_bubble.dart';
+import 'package:hollow/src/ui/chat/mention_composer.dart';
+import 'package:hollow/src/core/album_grouping.dart';
+import 'package:hollow/src/ui/chat/album_bubble.dart';
+import 'package:hollow/src/ui/chat/attachment_actions.dart';
+import 'package:hollow/src/ui/chat/file_attachment_widget.dart';
+import 'package:hollow/src/ui/chat/chat_drop_zone.dart';
+import 'package:hollow/src/ui/chat/staged_attachments.dart';
+import 'package:hollow/src/ui/chat/chat_input_shortcuts.dart';
+import 'package:hollow/src/ui/chat/composer_draft_keeper.dart';
+import 'package:hollow/src/ui/chat/emote_composer.dart';
+import 'package:hollow/src/ui/chat/emote_image.dart';
+import 'package:hollow/src/ui/components/hollow_badge.dart';
+import 'package:hollow/src/ui/components/server_name_text.dart';
+import 'package:hollow/src/core/providers/emote_provider.dart';
+import 'package:hollow/src/ui/animations/hollow_curves.dart';
+import 'package:hollow/src/ui/chat/pinned_messages.dart';
+import 'package:hollow/src/ui/chat/channel_paging.dart';
+import 'package:hollow/src/ui/chat/channel_peek_section.dart';
+import 'package:hollow/src/ui/chat/chat_pane_shared.dart';
+import 'package:hollow/src/ui/chat/expression_picker.dart';
+import 'package:hollow/src/ui/chat/message_action_bar.dart';
+import 'package:hollow/src/ui/components/overlay_hosts.dart';
+import 'package:hollow/src/ui/dialogs/message_proof_dialog.dart';
+import 'package:hollow/src/ui/components/connection_progress.dart';
+import 'package:hollow/src/core/providers/relay_domain_provider.dart';
+import 'package:hollow/src/ui/chat/hollow_link_utils.dart';
+import 'package:hollow/src/ui/chat/viewport_file_sweep.dart';
+import 'package:hollow/src/ui/chat/voice_recorder_bar.dart';
+import 'package:hollow/src/core/services/voice_message_recorder.dart';
+import 'package:hollow/src/ui/components/hollow_text_field.dart';
+import 'package:hollow/src/ui/components/hollow_toast.dart';
+import 'package:hollow/src/ui/media/media_item.dart';
+import 'package:hollow/src/ui/media/media_viewer_scope.dart';
+import 'package:hollow/src/core/file_send_limit.dart';
+import 'package:hollow/src/ui/components/hollow_tooltip.dart';
+import 'package:hollow/src/ui/components/status_dot.dart';
+import 'package:hollow/src/rust/api/network.dart' as network_api;
+import 'package:hollow/src/rust/api/storage.dart' as storage_api;
+import 'package:hollow/src/ui/chat/server_recovery_notices.dart';
+import 'package:hollow/src/core/color_utils.dart';
+import 'package:hollow/src/core/providers/name_color_provider.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+import 'package:hollow/src/core/services/picked_copies.dart';
+
+class ChannelChatPane extends ConsumerStatefulWidget {
+  final String serverId;
+  final String channelId;
+  final String channelName;
+  /// Which split pane this is in: null = not split, 0 = left, 1 = right.
+  final int? splitPaneIndex;
+
+  /// The text chat of a voice channel: its name carries no `#`.
+  final bool isVoice;
+
+  /// Replaces the channel name in the header, for a chat docked in a panel
+  /// whose place already names the room ("Chat" beside a meeting).
+  final String? headerTitle;
+
+  const ChannelChatPane({
+    super.key,
+    required this.serverId,
+    required this.channelId,
+    required this.channelName,
+    this.splitPaneIndex,
+    this.isVoice = false,
+    this.headerTitle,
+  });
+
+  @override
+  ConsumerState<ChannelChatPane> createState() => _ChannelChatPaneState();
+}
+
+class _ChannelChatPaneState extends ConsumerState<ChannelChatPane>
+    with
+        ComposerFocusOnOpen<ChannelChatPane>,
+        ComposerDraftKeeper<ChannelChatPane>,
+        MentionComposer<ChannelChatPane> {
+  @override
+  String get composerScope =>
+      ComposerInsert.channelScope(widget.serverId, widget.channelId);
+
+  @override
+  String get draftScope => composerScope;
+
+  @override
+  EmoteComposerController get draftComposer => _controller;
+
+  @override
+  FocusNode get composerFocusNode => _focusNode;
+
+  @override
+  String? get mentionServerId => _isConference ? null : widget.serverId;
+
+  void _handleSplitToggle() {
+    final split = ref.read(splitViewProvider);
+    if (split.isSplit) {
+      ref.read(splitViewProvider.notifier).closePane(
+            widget.splitPaneIndex ?? 0,
+          );
+    } else {
+      ref.read(splitViewProvider.notifier).openSplit();
+    }
+  }
+
+  final _controller = EmoteComposerController();
+  final _itemScrollController = ItemScrollController();
+  final _itemPositionsListener = ItemPositionsListener.create();
+  final _scrollOffsetController = ScrollOffsetController();
+  final _focusNode = FocusNode();
+  bool _historyLoaded = false;
+  bool _historyFailed = false;
+  bool _isPicking = false;
+  String? _editingMessageId;
+  String? _replyToMessageId;
+  String? _replyToText;
+  String? _replyToSenderName;
+  String? _replyToImagePath;
+  DateTime? _lastTypingSent;
+  /// Slow mode: earliest time the next send is allowed (null = no cooldown).
+  DateTime? _slowModeReadyAt;
+  Timer? _slowModeTimer;
+  int? _highlightIndex;
+  final _searchController = TextEditingController();
+  final _search = ChatSearchResults<storage_api.StoredChannelMessage>();
+  final _searchFocusNode = FocusNode();
+  bool _showScrollPill = false;
+  /// Picked but not yet sent.
+  List<StagedAttachment> _staged = const [];
+  /// True while recording, which swaps the input row for the
+  /// [VoiceRecorderBar].
+  bool _isRecordingVoice = false;
+  String? _stagedPreviewUrl;
+  network_api.LinkPreviewRef? _stagedPreview;
+  bool _stagedPreviewLoading = false;
+  HollowLink? _stagedHollowLink;
+  /// Sent-before-the-fetch-landed bookkeeping (issue #45).
+  final LatePreviewAttacher _latePreview = LatePreviewAttacher();
+  Timer? _urlDebounce;
+  static final RegExp _urlRegex = RegExp(r'(?:https?|hollow)://[^\s<>"' "'" r')\]}]+');
+
+  /// Last [ComposerInsert] applied, so a rebuild cannot replay it.
+  int _lastComposerInsertSeq = 0;
+
+  /// @mention autocomplete state.
+  OverlayEntry? _mentionOverlay;
+  final _mentionLayerLink = LayerLink();
+  List<MentionCandidate> _mentionCandidates = [];
+
+  /// Null until an arrow picks a row, for a question an Enter must not answer.
+  int? _mentionSelectedIndex = 0;
+  int _mentionAtPosition = -1;
+
+  /// `:` shortcode autocomplete. Shares the mention LayerLink, because the two
+  /// triggers are mutually exclusive.
+  late final EmoteAutocomplete _emoteAutocomplete = EmoteAutocomplete(
+    link: _mentionLayerLink,
+    controller: _controller,
+    emotesSource: _composerEmotes,
+  );
+
+  List<ComposerEmote> _composerEmotes() => [
+        for (final e in ref.read(serverEmotesProvider(widget.serverId)).valueOrNull ??
+            const [])
+          ComposerEmote(e.name, e.hash),
+        for (final e in ref.read(personalEmotesProvider).valueOrNull ?? const [])
+          ComposerEmote(e.name, e.hash),
+      ];
+
+  String get _stateKey => '${widget.serverId}:${widget.channelId}';
+
+  /// Conference chat is a RAM-only text surface: no members or split view, no
+  /// CRDT-backed reactions, pins or edits, and no Ed25519 proof affordance,
+  /// because MLS authenticates each line instead.
+  bool get _isConference => widget.serverId.startsWith('conf:');
+
+  /// Shown as the side panel beside a stage rather than as the page.
+  bool get _docked => _isConference || widget.headerTitle != null;
+
+  @override
+  void initState() {
+    super.initState();
+    // Close search on entering a channel; it cannot be reset in dispose, where
+    // Riverpod forbids all ref usage.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(chatSearchOpenProvider.notifier).state = false;
+        // The pane remounts per channel, so the pill state is gone while the
+        // message history the cooldown derives from is not.
+        _recomputeSlowMode();
+      }
+    });
+    if (!_isConference) {
+      final chats = ref.read(channelChatProvider.notifier)
+        ..paneOpened(widget.serverId, widget.channelId, reader: _reader);
+      _chats = chats;
+      _pager = ChannelPager(
+        serverId: widget.serverId,
+        channelId: widget.channelId,
+        notifier: () => ref.read(channelChatProvider.notifier),
+        window: () => _window,
+        raw: () => ref.read(channelChatProvider)[_stateKey] ?? const [],
+        display: _displayMessages,
+        scroll: _itemScrollController,
+        positions: _itemPositionsListener,
+        alive: () => mounted,
+        peek: PeekHooks(
+          rows: () => _peek?.rows ?? const [],
+          detached: () => _peek?.detached ?? false,
+          older: () => ref.read(channelPeekProvider.notifier).loadOlder(widget.serverId, widget.channelId),
+          newer: () => ref.read(channelPeekProvider.notifier).loadNewer(widget.serverId, widget.channelId),
+          trim: (start, end) => ref.read(channelPeekProvider.notifier).trim(widget.serverId, widget.channelId, start, end),
+        ),
+      );
+    }
+    _loadHistory();
+    _itemPositionsListener.itemPositions.addListener(_onScrollPositionChanged);
+  }
+
+  /// Scroll-up paging from this device's rows; none for RAM-only conference chat.
+  ChannelPager? _pager;
+  ChannelChatNotifier? _chats;
+  String? _reader() => _pager?.readerRowId();
+
+  ChannelWindow get _window =>
+      ref.read(channelWindowProvider)[_stateKey] ?? const ChannelWindow();
+
+  bool _wasNearBottom = false;
+
+  void _onScrollPositionChanged() {
+    final nearBottom = _isNearBottom;
+    if (_showScrollPill == nearBottom) {
+      setState(() => _showScrollPill = !nearBottom);
+    }
+    ref.read(chatAtBottomProvider.notifier).state = nearBottom;
+    // Edge-triggered: per scroll frame this is a map clone and an FFI settings
+    // write on every tick.
+    if (nearBottom && !_wasNearBottom) {
+      final msgs = ref.read(channelChatProvider)[_stateKey];
+      // Reached the bottom: release the freeze, and snap to the true newest row
+      // if anything was held back.
+      if (_frozenLen != null && msgs != null && msgs.length > _frozenLen!) {
+        _jumpToBottom();
+      } else {
+        _frozenLen = null;
+      }
+      if (msgs != null && msgs.isNotEmpty) {
+        ref.read(unreadProvider.notifier).markChannelSeen(
+            widget.serverId,
+            widget.channelId,
+            ref
+                .read(channelChatProvider.notifier)
+                .latestIdOf(widget.serverId, widget.channelId));
+      }
+    } else if (!nearBottom && _wasNearBottom) {
+      // Left the bottom: freeze the display so arrivals cannot shift the
+      // reading position.
+      _frozenLen ??=
+          (ref.read(channelChatProvider)[_stateKey] ?? const []).length;
+    }
+    _wasNearBottom = nearBottom;
+    _fileSweep.onMoved();
+    _pager?.onPositions();
+  }
+
+  /// The files of the rows on screen.
+  late final _fileSweep = ViewportFileSweep(
+    positions: _itemPositionsListener,
+    rows: () {
+      if (!mounted) return null;
+      final display =
+          _displayMessages(ref.read(channelChatProvider)[_stateKey] ?? []);
+      return (display: display, albums: _albums);
+    },
+    sweep: (display, albums, first, last) => ref
+        .read(channelChatProvider.notifier)
+        .requestVisibleFiles(
+            widget.serverId, widget.channelId, display, first, last,
+            albums: albums),
+  );
+
+  bool _loadingHistory = false;
+
+  /// Whether the last history read found messages: an empty cache after an
+  /// empty read is an empty channel, not one sync cleared.
+  bool _historyHadMessages = false;
+
+  Future<void> _loadHistory() async {
+    if (_loadingHistory || _historyLoaded) return;
+    // Always load from DB on first open: the in-memory cache can hold nothing
+    // but late-arriving network messages, which would hide the DB history.
+    // `loadHistory` merges, so an optimistic in-flight send survives.
+    _loadingHistory = true;
+    final ok = await ref
+        .read(channelChatProvider.notifier)
+        .loadHistory(widget.serverId, widget.channelId, reopen: true);
+    if (!mounted) return;
+    await _pager?.revealPastHidden();
+    if (!mounted) return;
+    ref.read(pinnedProvider.notifier).loadPins(widget.serverId, widget.channelId);
+    _historyLoaded = true;
+    _historyFailed = !ok;
+    _loadingHistory = false;
+    setState(() {});
+    // ScrollablePositionedList honours `initialScrollIndex` only at first
+    // build, so a list grown by loadHistory needs an explicit jump.
+    _jumpToBottom();
+    final msgs = ref.read(channelChatProvider)['${widget.serverId}:${widget.channelId}'];
+    _historyHadMessages = msgs != null && msgs.isNotEmpty;
+    final latestId = ref
+        .read(channelChatProvider.notifier)
+        .latestIdOf(widget.serverId, widget.channelId);
+    ref.read(unreadProvider.notifier)
+        .markChannelSeen(widget.serverId, widget.channelId, latestId);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fileSweep.onMoved();
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(forgetPickedCopies(_staged));
+    dismissMentions();
+    _emoteAutocomplete.dismiss();
+    _urlDebounce?.cancel();
+    _latePreview.disarm();
+    _slowModeTimer?.cancel();
+    _fileSweep.dispose();
+    _pager?.dispose();
+    _chats?.paneClosed(widget.serverId, widget.channelId, reader: _reader);
+    _itemPositionsListener.itemPositions.removeListener(_onScrollPositionChanged);
+    _controller.dispose();
+    _focusNode.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  // Reversed list, as in chat_pane.dart: newest at index 0 pinned to the
+  // bottom, the display FROZEN while the user reads history, and every bottom
+  // snap an instant jumpTo.
+
+  /// Non-null while the user is scrolled up: display list capped here.
+  int? _frozenLen;
+
+  /// This channel's peek past what the device keeps (T5), if any.
+  ChannelPeek? get _peek => ref.read(channelPeekProvider)[_stateKey];
+
+  /// The displayed messages: the saved ones (below), with the peeked rows above them.
+  List<ChannelChatMessage> _displayMessages(List<ChannelChatMessage> messages) => withPeekedRows(
+        ref,
+        serverId: widget.serverId,
+        channelId: widget.channelId,
+        savedDisplay: _savedDisplay(messages),
+        savedRaw: messages,
+        savedAtTop: _window.olderDone || messages.isEmpty,
+      );
+
+  /// The displayed saved messages: the frozen prefix, then blocked senders removed.
+  ///
+  /// The freeze cap applies to the RAW list first, because the freeze length is
+  /// captured from raw-list growth. Blocked-sender comparison collapses
+  /// device to master through the resolver.
+  List<ChannelChatMessage> _savedDisplay(List<ChannelChatMessage> messages) {
+    final frozen = _frozenLen;
+    var visible = (frozen == null || messages.length <= frozen)
+        ? messages
+        : messages.sublist(0, frozen);
+    final blocked = ref.read(blockedUsersProvider);
+    if (blocked.isNotEmpty) {
+      final links = ref.read(deviceLinkProvider);
+      visible = visible
+          .where((m) => !blocked.contains(links.identityOf(m.senderId)))
+          .toList();
+    }
+    _albums = collapseChannelAlbums(visible,
+        identityOf: ref.read(deviceLinkProvider).identityOf);
+    return _albums.display;
+  }
+
+  /// Albums of the list last displayed, for the rows built from it.
+  AlbumCollapse<ChannelChatMessage> _albums =
+      collapseChannelAlbums(const [], identityOf: (id) => id);
+
+  /// At the newest message: index 0 on screen, and the list reaching the live end (a
+  /// window that let its newest rows go ends short of it).
+  bool get _isNearBottom {
+    if (_window.detached) return false;
+    final positions = _itemPositionsListener.itemPositions.value;
+    if (positions.isEmpty) return true;
+    return positions.any((p) => p.index <= 0);
+  }
+
+  void _releaseFreeze() {
+    if (_frozenLen != null) setState(() => _frozenLen = null);
+  }
+
+  void _jumpToBottom() {
+    if (_window.detached) {
+      // The newest rows are not in memory: they load first, and the window's reset
+      // brings this back to jump.
+      ref
+          .read(channelChatProvider.notifier)
+          .resetToNewest(widget.serverId, widget.channelId)
+          .catchError((_) {});
+      return;
+    }
+    _releaseFreeze();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_itemScrollController.isAttached) return;
+      _itemScrollController.jumpTo(index: 0, alignment: 0.0);
+    });
+  }
+
+  void _scrollToBottom() => _jumpToBottom();
+
+  /// [index] is CHRONOLOGICAL (0 = oldest); the conversion to the reversed
+  /// builder index happens here, in one place.
+  void _scrollToMessage(int index) {
+    if (!_itemScrollController.isAttached) return;
+    final messages =
+        _displayMessages(ref.read(channelChatProvider)[_stateKey] ?? []);
+    if (index < 0 || index >= messages.length) return;
+    setState(() => _highlightIndex = index);
+    if (HollowDurations.animationsDisabled) {
+      _itemScrollController.jumpTo(
+          index: messages.length - 1 - index, alignment: 0.6);
+    } else {
+      _itemScrollController.scrollTo(
+        index: messages.length - 1 - index,
+        duration: const Duration(milliseconds: 300),
+        curve: HollowCurves.enter,
+        alignment: 0.6,
+      );
+    }
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _highlightIndex = null);
+    });
+  }
+
+  /// A row's preview; an album row says what the whole album holds.
+  String _messagePreviewText(ChannelChatMessage msg, {bool singleLine = true}) {
+    final album = _albums.itemsFor(msg.messageId);
+    if (album != null) {
+      return albumPreviewText([for (final m in album) m.fileAttachment],
+          caption: albumCaption([for (final m in album) m.text]));
+    }
+    return messagePreviewText(msg.text,
+        attachment: msg.fileAttachment, singleLine: singleLine);
+  }
+
+  /// The row a message id renders in: its album's row when it was folded.
+  String? _albumRowId(String? messageId) =>
+      messageId == null ? null : _albums.anchorIdByItemId[messageId] ?? messageId;
+
+  /// The message [messageId] names inside [row]: the row itself, or the album
+  /// item a reply points at.
+  ChannelChatMessage _albumItemById(ChannelChatMessage row, String messageId) {
+    if (row.messageId == messageId) return row;
+    for (final m
+        in _albums.itemsFor(row.messageId) ?? const <ChannelChatMessage>[]) {
+      if (m.messageId == messageId) return m;
+    }
+    return row;
+  }
+
+  void _showPinnedMessages(BuildContext context, List<String> pinnedIds) {
+    showPinnedMessages(
+      context,
+      serverId: widget.serverId,
+      channelId: widget.channelId,
+      pinnedIds: pinnedIds,
+      preview: (msg) => _messagePreviewText(msg, singleLine: false),
+      onJump: _jumpToMessageId,
+    );
+  }
+
+  Future<void> _onSearch(String query) => _search.run(
+        query,
+        (q) async => _isConference
+            ? searchLoadedChannelMessages(
+                ref.read(channelChatProvider)[_stateKey] ?? const [],
+                q,
+                serverId: widget.serverId,
+                channelId: widget.channelId,
+              )
+            : storage_api.searchChannelMessages(
+                serverId: widget.serverId,
+                channelId: widget.channelId,
+                query: q,
+                limit: 20,
+              ),
+        (apply) {
+          if (mounted) setState(apply);
+        },
+      );
+
+  void _onTextChanged(String text) {
+    _urlDebounce?.cancel();
+    _urlDebounce = Timer(const Duration(milliseconds: 600), _detectUrl);
+
+    _updateMentionAutocomplete(text);
+    _emoteAutocomplete.update(context, text);
+
+    if (text.isEmpty) return;
+    final amInvisible =
+        ref.read(invisibleModeProvider);
+    if (amInvisible) return;
+    final now = DateTime.now();
+    if (_lastTypingSent != null &&
+        now.difference(_lastTypingSent!).inSeconds < 3) {
+      return;
+    }
+    _lastTypingSent = now;
+    network_api.sendTypingIndicator(
+      serverId: widget.serverId,
+      channelId: widget.channelId,
+    ).catchError((_) {});
+  }
+
+  void _updateMentionAutocomplete(String text) {
+    final cursor = _controller.selection.baseOffset;
+    final atPos = cursor < 0 ? -1 : _mentionTriggerIndex(text, cursor);
+    if (atPos < 0) {
+      dismissMentions();
+      return;
+    }
+
+    final query = text.substring(atPos + 1, cursor).toLowerCase();
+    _mentionAtPosition = atPos;
+
+    final candidates = mentionCandidates(ref, widget.serverId, query);
+    if (candidates.isEmpty) {
+      dismissMentions();
+      return;
+    }
+
+    _mentionCandidates = candidates.take(6).toList();
+    _mentionSelectedIndex = (_mentionSelectedIndex ?? 0)
+        .clamp(0, _mentionCandidates.length - 1);
+    _showMentionOverlay();
+  }
+
+  /// Scans back from [cursor] for an '@' that starts a mention, meaning one
+  /// preceded by start-of-text, a space or a newline. -1 when there is none.
+  int _mentionTriggerIndex(String text, int cursor) {
+    for (int i = cursor - 1; i >= 0; i--) {
+      final c = text[i];
+      if (c == '@') {
+        final startsWord = i == 0 || text[i - 1] == ' ' || text[i - 1] == '\n';
+        return startsWord ? i : -1;
+      }
+      if (c == ' ' || c == '\n') return -1;
+    }
+    return -1;
+  }
+
+  @override
+  void showMentionAsk(MentionAsk ask) {
+    _mentionCandidates = ask.people;
+    _mentionSelectedIndex = null;
+    _showMentionOverlay();
+    _focusNode.requestFocus();
+  }
+
+  void _showMentionOverlay() {
+    _mentionOverlay?.remove();
+    _mentionOverlay = OverlayEntry(builder: (_) => _buildMentionOverlay());
+    Overlay.of(context).insert(_mentionOverlay!);
+    OverlayHosts.register(this, dismissMentions);
+  }
+
+  @override
+  void dismissMentions() {
+    mentionAsk = null;
+    OverlayHosts.unregister(this);
+    _mentionOverlay?.remove();
+    _mentionOverlay = null;
+    _mentionCandidates = [];
+    _mentionSelectedIndex = 0;
+    _mentionAtPosition = -1;
+  }
+
+  void _acceptMention(MentionCandidate candidate) {
+    if (mentionAsk != null) return answerMentionAsk(candidate);
+    final text = _controller.text;
+    final cursor = _controller.selection.baseOffset;
+    final replacement = '@${candidate.sentName} ';
+    final newText = text.replaceRange(_mentionAtPosition, cursor, replacement);
+    _controller.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(
+        offset: _mentionAtPosition + replacement.length,
+      ),
+    );
+    if (candidate.peerId.isNotEmpty) {
+      pickMention(_mentionAtPosition,
+          _mentionAtPosition + replacement.length - 1, candidate.peerId);
+    }
+    dismissMentions();
+  }
+
+  Widget _buildMentionOverlay() => Positioned(
+        width: 260,
+        child: CompositedTransformFollower(
+          link: _mentionLayerLink,
+          targetAnchor: Alignment.topLeft,
+          followerAnchor: Alignment.bottomLeft,
+          offset: const Offset(0, -4),
+          child: MentionListPanel(
+            candidates: _mentionCandidates,
+            selected: _mentionSelectedIndex,
+            ask: mentionAsk,
+            onPick: _acceptMention,
+            onClose: () {
+              dismissMentions();
+              _focusNode.requestFocus();
+            },
+          ),
+        ),
+      );
+
+  /// Kicks off a background OG fetch for the first URL in the compose text when
+  /// it differs from the staged one, and clears the staged preview when the URL
+  /// is removed.
+  void _detectUrl() {
+    if (!mounted) return;
+    // Previews off: never touch the pasted URL at all (issue #45).
+    if (!ref.read(linkPreviewsEnabledProvider)) return;
+    final text = _controller.text;
+    final match = _urlRegex.firstMatch(text);
+    final url = match?.group(0);
+    if (url == _stagedPreviewUrl) return;
+    if (url == null) {
+      setState(() {
+        _stagedPreviewUrl = null;
+        _stagedPreview = null;
+        _stagedPreviewLoading = false;
+        _stagedHollowLink = null;
+      });
+      return;
+    }
+
+    final hollowLinks = extractHollowLinks(url);
+    if (hollowLinks.isNotEmpty) {
+      setState(() {
+        _stagedPreviewUrl = url;
+        _stagedPreview = null;
+        _stagedPreviewLoading = false;
+        _stagedHollowLink = hollowLinks.first;
+      });
+      return;
+    }
+
+    setState(() {
+      _stagedPreviewUrl = url;
+      _stagedPreview = null;
+      _stagedPreviewLoading = true;
+      _stagedHollowLink = null;
+    });
+    _fetchPreview(url);
+  }
+
+  Future<void> _fetchPreview(String url) async {
+    try {
+      final preview = await network_api.fetchLinkPreview(url: url);
+      if (!mounted) return;
+      // The send raced this fetch, so the card lands on the message that
+      // already went out (issue #45).
+      final lateMid = _latePreview.claim(url);
+      if (lateMid != null) _attachPreview(lateMid, preview);
+      if (_stagedPreviewUrl != url) return;
+      setState(() {
+        _stagedPreview = preview;
+        _stagedPreviewLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      _latePreview.claim(url);
+      if (_stagedPreviewUrl != url) return;
+      setState(() {
+        _stagedPreviewUrl = null;
+        _stagedPreview = null;
+        _stagedPreviewLoading = false;
+      });
+    }
+  }
+
+  /// Lands a card on an already-sent message. Quiet on failure: the send already
+  /// succeeded on screen and a missing card is cosmetic.
+  void _attachPreview(String messageId, network_api.LinkPreviewRef? preview) {
+    ref
+        .read(channelChatProvider.notifier)
+        .attachLinkPreview(
+            widget.serverId, widget.channelId, messageId, preview)
+        .catchError((Object e) {
+      debugPrint('[HOLLOW] Late link preview attach failed: $e');
+    });
+  }
+
+  /// Extensions the chat renders inline, which are the only types a media-only
+  /// channel accepts. Mirrors the Rust-side ingest gate.
+  static const _mediaExtensions = kMediaOnlyExtensions;
+
+  /// The channel's slow-mode interval, or 0 when it is off or the local user is
+  /// Moderator or above. Mirrors the Rust rule.
+  int get _effectiveSlowModeSecs {
+    final slow = _channelInfo?.slowModeSecs ?? 0;
+    if (slow == 0) return 0;
+    final role =
+        ref.read(myRoleProvider(widget.serverId)).valueOrNull ?? 'member';
+    const exempt = {'owner', 'admin', 'moderator'};
+    return exempt.contains(role) ? 0 : slow;
+  }
+
+  bool get _channelMediaOnly => _channelInfo?.mediaOnly ?? false;
+
+  /// This channel, in either split pane. The composer keeps it loaded.
+  ChannelInfo? get _channelInfo => ref.read(channelInfoProvider(
+      (serverId: widget.serverId, channelId: widget.channelId)));
+
+  /// Banner text when the local user is muted (null = not muted / expired).
+  String? _muteBannerText(crdt_api.MutedMemberFfi? mute) =>
+      muteBannerText(mute);
+
+  /// The slow-mode cooldown DERIVED from the loaded list, never widget state,
+  /// so it survives a channel switch and always matches the Rust gate. While the
+  /// window is far back, the newest own post it let go still counts.
+  DateTime? _derivedSlowModeReadyAt() => slowModeReadyAfter(
+      ref
+          .read(channelChatProvider.notifier)
+          .newestOwnAt(widget.serverId, widget.channelId),
+      _effectiveSlowModeSecs);
+
+  /// True (and toasts) when the slow-mode cooldown blocks a send right now.
+  bool _blockedBySlowMode() {
+    final readyAt = _derivedSlowModeReadyAt();
+    if (readyAt == null) return false;
+    final remaining = readyAt.difference(DateTime.now());
+    HollowToast.show(
+      context,
+      'Slow mode: wait ${remaining.inSeconds + 1}s before sending again',
+      type: HollowToastType.info,
+    );
+    return true;
+  }
+
+  /// Re-derives the cooldown and keeps a 1s ticker running while it is active.
+  /// Called on mount, on every message-list change and by the ticker itself.
+  void _recomputeSlowMode() {
+    if (!mounted) return;
+    final ready = _derivedSlowModeReadyAt();
+    if (ready != _slowModeReadyAt) {
+      setState(() => _slowModeReadyAt = ready);
+    }
+    _slowModeTimer?.cancel();
+    if (ready != null) {
+      _slowModeTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted) {
+          t.cancel();
+          return;
+        }
+        if (!DateTime.now().isBefore(_slowModeReadyAt ?? DateTime.now())) {
+          t.cancel();
+          _recomputeSlowMode();
+        } else {
+          setState(() {});
+        }
+      });
+    }
+  }
+
+  Future<void> _handleSend({bool refocus = true}) async {
+    dismissMentions();
+    _emoteAutocomplete.dismiss();
+    if (_blockedBySlowMode()) return;
+    final refusal = composerSendRefusal(_controller.expandedText().trim());
+    if (refusal != null) {
+      HollowToast.show(context, refusal, type: HollowToastType.error);
+      return;
+    }
+    if (_staged.isNotEmpty) {
+      if (askWhichMember(() => _handleSend(refocus: refocus))) return;
+      // FileHeaderPayload has no link_preview slot, so the staged card must be
+      // cleared here or it stays on screen attached to a message that never
+      // carried it.
+      _urlDebounce?.cancel();
+      setState(() {
+        _stagedPreviewUrl = null;
+        _stagedPreview = null;
+        _stagedPreviewLoading = false;
+        _stagedHollowLink = null;
+      });
+      final items = _staged;
+      setState(() => _staged = const []);
+      await _sendFiles(items);
+      return;
+    }
+    // Expand inline-emote placeholders to [e:name:hash] wire tokens.
+    final text = _controller.expandedText().trim();
+    if (text.isEmpty) return;
+    if (_channelMediaOnly) {
+      HollowToast.show(
+        context,
+        'This is a media-only channel. Attach an image, GIF, or video',
+        type: HollowToastType.info,
+      );
+      return;
+    }
+    if (askWhichMember(() => _handleSend(refocus: refocus))) return;
+    final mentions = mentionsIn(text);
+    _controller.clear();
+    _lastTypingSent = null;
+    if (refocus) _focusNode.requestFocus();
+    final replyMid = _replyToMessageId;
+    final replyText = _replyToText;
+    final replySender = _replyToSenderName;
+    final replyImage = _replyToImagePath;
+    // Capture the staged preview BEFORE clearing state; with the fetch still in
+    // flight there is nothing to capture, so the URL is remembered and the card
+    // attaches when it lands (issue #45).
+    final preview = _stagedPreview;
+    final wasLoading = _stagedPreviewLoading;
+    final pendingUrl = pendingPreviewUrl(
+      previewsEnabled: ref.read(linkPreviewsEnabledProvider),
+      alreadyStaged: preview != null,
+      stagedLoading: wasLoading,
+      stagedUrl: _stagedPreviewUrl,
+      text: text,
+      urlRegex: _urlRegex,
+    );
+    _urlDebounce?.cancel();
+    setState(() {
+      _replyToMessageId = null;
+      _replyToText = null;
+      _replyToSenderName = null;
+      _replyToImagePath = null;
+      _stagedPreviewUrl = null;
+      _stagedPreview = null;
+      _stagedPreviewLoading = false;
+      _stagedHollowLink = null;
+    });
+    try {
+      final sentMid = await ref
+          .read(channelChatProvider.notifier)
+          .sendMessage(widget.serverId, widget.channelId, text,
+              replyToMid: replyMid, linkPreview: preview, mentions: mentions);
+      if (pendingUrl != null) {
+        _latePreview.arm(pendingUrl, sentMid);
+        // Nothing is in flight when the debounce never fired.
+        if (!wasLoading) _fetchPreview(pendingUrl);
+      }
+    } catch (e) {
+      // The provider adds the bubble only AFTER the network send, so the text
+      // goes back where it came from or it is simply gone.
+      if (!mounted) return;
+      if (restoreFailedDraft(_controller, text)) {
+        restoreMentions(text, mentions);
+        if (_replyToMessageId == null) {
+          setState(() {
+            _replyToMessageId = replyMid;
+            _replyToText = replyText;
+            _replyToSenderName = replySender;
+            _replyToImagePath = replyImage;
+          });
+        }
+        _urlDebounce?.cancel();
+        _detectUrl();
+      }
+      // Mute, slow mode and missing permission each carry their own sentence.
+      HollowToast.show(
+          context, friendlyError(e, fallback: kSendFailedFallback),
+          type: HollowToastType.error);
+      return;
+    }
+    _recomputeSlowMode();
+    _scrollToBottom();
+  }
+
+  void _stagePastedFiles(List<PastedFile> files) {
+    unawaited(_stageFiles([
+      for (final f in files)
+        StagedAttachment(path: f.path, name: f.name, sizeBytes: f.size)
+    ]));
+  }
+
+  /// Adds files to the composer's album. A media-only channel keeps only
+  /// media; a file over the send limit is left out with a notice.
+  Future<void> _stageFiles(List<StagedAttachment> incoming) async {
+    if (!mounted || incoming.isEmpty) return;
+    final accepted = await admitStagedAttachments(context,
+        current: _staged, incoming: incoming, mediaOnly: _channelMediaOnly);
+    final staged = mounted ? appendStaged(_staged, accepted) : _staged;
+    unawaited(forgetPickedCopies(incoming, kept: staged));
+    if (!mounted || accepted.isEmpty) return;
+    setState(() => _staged = staged);
+    _focusNode.requestFocus();
+  }
+
+  Future<void> _pickAndStageFile() async {
+    if (_isPicking) return;
+    _isPicking = true;
+    try {
+      // Restrict the native picker to what a media-only channel accepts, rather
+      // than failing after the selection.
+      final result = _channelMediaOnly
+          ? await PickedCopies.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: _mediaExtensions.toList(),
+              allowMultiple: true,
+            )
+          : await PickedCopies.pickFiles(allowMultiple: true);
+      if (result == null || result.files.isEmpty) return;
+      await _stageFiles([
+        for (final f in result.files)
+          if (f.path != null)
+            StagedAttachment(
+                path: f.path!, name: f.name, sizeBytes: f.size, picked: true),
+      ]);
+      // Defer the re-focus until the OS has returned window focus from the
+      // native file dialog: a synchronous requestFocus() marks the node focused
+      // while keystrokes still go nowhere.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    } finally { _isPicking = false; }
+  }
+
+  /// Sends the recorder's `.ogg` immediately.
+  Future<void> _stageVoiceMessage(VoiceRecordingResult result) async {
+    if (!mounted) return;
+    final file = File(result.filePath);
+    if (!await file.exists()) {
+      setState(() => _isRecordingVoice = false);
+      return;
+    }
+    final size = await file.length();
+    if (fileTooLargeToSend(size)) {
+      try { await file.delete(); } catch (_) {}
+      if (!mounted) return;
+      setState(() => _isRecordingVoice = false);
+      HollowToast.show(context, kVoiceMessageTooLargeNotice,
+          type: HollowToastType.info);
+      return;
+    }
+    setState(() => _isRecordingVoice = false);
+    await _sendFiles([
+      StagedAttachment(
+          path: result.filePath, name: 'Voice message.ogg', sizeBytes: size),
+    ]);
+  }
+
+  /// Sends an already-written file straight into this channel with no save
+  /// dialog, the "Share pack to this chat" path (issue #36).
+  ///
+  /// The file is NOT deleted afterwards: our own bubble keeps pointing at it,
+  /// so it lives out its life in the temp directory the OS sweeps.
+  Future<void> _shareFileToChat(String path, String fileName) async {
+    if (!mounted) return;
+    await _sendFiles([StagedAttachment.fromPath(path, name: fileName)]);
+  }
+
+  /// Sends [items] with the composer text as the caption: one file message,
+  /// or an album for two or more.
+  Future<void> _sendFiles(List<StagedAttachment> items) async {
+    if (items.isEmpty) return;
+    if (_channelMediaOnly &&
+        items.any((i) => !_mediaExtensions.contains(i.ext))) {
+      HollowToast.show(
+        context,
+        'This is a media-only channel. Only images, GIFs, and videos can be posted',
+        type: HollowToastType.info,
+      );
+      return;
+    }
+    final caption = _controller.expandedText().trim();
+    final mentions = mentionsIn(caption);
+    _controller.clear();
+    final members = ref.read(serverMembersProvider(widget.serverId)).valueOrNull;
+    final outcome = await sendStagedAttachments(
+      items: items,
+      caption: caption,
+      mintId: () => ref
+          .read(networkServiceProvider)
+          .mintChannelMessageId(widget.serverId, widget.channelId),
+      addOptimistic: (item, messageId, text, albumId) {
+        ref.read(channelChatProvider.notifier).addFileMessage(
+              widget.serverId,
+              widget.channelId,
+              messageId,
+              item.name,
+              item.sizeBytes,
+              item.ext,
+              item.isImage,
+              item.path,
+              text: text,
+              albumId: albumId,
+            );
+        _jumpToBottom();
+      },
+      send: (item, messageId, text, albumId) async {
+        final read = await ref.read(fileTransferProvider.notifier).sendFile(
+              serverId: widget.serverId,
+              channelId: widget.channelId,
+              filePath: item.path,
+              messageId: messageId,
+              messageText: text,
+              memberCount: members?.length ?? 0,
+              // The display name is the voice-recorder signal; the wire carries a
+              // dedicated flag (auto-download gate exemption, issue #41).
+              isVoice: item.name == 'Voice message.ogg',
+              album: albumId,
+              name: item.name,
+              isImage: item.isImage,
+              mentions: text.isEmpty ? null : mentions,
+            );
+        // Only once the node has read it: a recording deleted first never
+        // sends (#181).
+        if (read && item.name.endsWith('.ogg') && item.path.contains('temp')) {
+          try { await File(item.path).delete(); } catch (_) {}
+        }
+        if (read) unawaited(forgetPickedCopies([item]));
+      },
+    );
+    _recomputeSlowMode();
+    if (outcome.failed > 0 && mounted) {
+      HollowToast.show(context,
+          stagedSendFailureMessage(outcome.failed, outcome.firstError),
+          type: HollowToastType.error);
+    }
+  }
+
+  Future<void> _saveFile(FileAttachment attachment) =>
+      saveAttachment(context, ref, attachment);
+
+  /// Opens the GIF picker anchored to the composer button. The pick arrives as
+  /// an `[a:g:hash:w:h]` token and stages like an emote.
+  /// Opens the sticker picker anchored to the composer button. A pick SENDS
+  /// immediately and the panel stays open.
+  /// Opens the emoji, GIF and sticker picker over the composer.
+  void _openExpressions(BuildContext buttonContext) {
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    showExpressionPicker(
+      context: context,
+      anchorPosition: box == null
+          ? Offset.zero
+          : overlayAnchorOf(buttonContext,
+              localOffset: Offset(box.size.width, 0)),
+      onEmoji: _insertEmojiAtCursor,
+      onAsset: _sendAsset,
+      onSharePack: _shareFileToChat,
+      // A conference has no CRDT NSFW flag or emotes: it is the participants'
+      // own room, so it rates like a DM.
+      serverId: _isConference ? null : widget.serverId,
+    );
+  }
+
+  /// Send-on-click (issue #36): text already in the composer rides along as a
+  /// caption, the picker stays open, and focus stays put so mobile does not
+  /// raise the keyboard over the sheet on every pick.
+  Future<void> _sendAsset(String token) async {
+    _insertEmojiAtCursor(token, refocus: false);
+    await _handleSend(refocus: false);
+  }
+
+  void _insertEmojiAtCursor(String text, {bool refocus = true}) {
+    // Asset tokens become a 1-char placeholder rendered inline as the image;
+    // Unicode emoji pass through unchanged.
+    text = _controller.displayTextFor(text);
+    final sel = _controller.selection;
+    final base = sel.isValid ? sel.baseOffset : _controller.text.length;
+    final newText = _controller.text.replaceRange(
+      base.clamp(0, _controller.text.length),
+      (sel.isValid ? sel.extentOffset : base).clamp(0, _controller.text.length),
+      text,
+    );
+    _controller.text = newText;
+    _controller.selection = TextSelection.collapsed(offset: base + text.length);
+    if (refocus) _focusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    watchComposerFocus();
+    final hollow = HollowTheme.of(context);
+    // Per-channel select: the map is replaced wholesale on every insert, so
+    // watching it rebuilds this pane for activity in any channel.
+    final allMessages =
+        ref.watch(channelChatProvider.select((m) => m[_stateKey])) ?? [];
+    // Watched so _displayMessages' blocked-sender filter re-runs when the block
+    // list or the device-to-master links change.
+    ref.watch(blockedUsersProvider);
+    ref.watch(deviceLinkProvider);
+    ref.watch(channelPeekProvider.select((m) => m[_stateKey]));
+    final messages = _displayMessages(allMessages);
+    _pager?.shown = messages;
+
+    _registerBuildListeners();
+
+    // Sync can clear the cache while this channel is not being viewed, which
+    // leaves nothing to render until the DB is read again.
+    if (allMessages.isEmpty &&
+        _historyLoaded &&
+        _historyHadMessages &&
+        !_historyFailed &&
+        !_loadingHistory) {
+      _historyLoaded = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadHistory();
+      });
+    }
+
+    final typingPeers =
+        ref.watch(typingProvider.select((t) => t[_stateKey])) ?? {};
+    final (typingNames, typingPaints) = _typingNames(typingPeers);
+
+    // A voice room with its text chat off (#107) shows none of its history.
+    if (!ref.watch(channelChatOpenProvider(
+        (serverId: widget.serverId, channelId: widget.channelId)))) {
+      return Column(
+        children: [
+          _buildHeader(hollow),
+          Expanded(
+            child: ColoredBox(
+              color: hollow.background,
+              child: const HollowEmptyState(
+                  title: 'Text chat is off in this voice room'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // Custom-emote pull source for every token and reaction in this channel:
+    // one online member of the server room.
+    return EmoteScope(
+      serverId: widget.serverId,
+      child: ChatDropZone(
+        onFilesDropped: _stageFiles,
+        child: Column(
+          children: [
+            _buildHeader(hollow),
+
+            if (!widget.serverId.startsWith('conf:'))
+              ServerRecoveryNotices(serverId: widget.serverId),
+
+            if (ref.watch(chatSearchOpenProvider)) _buildSearchBar(hollow),
+
+            _buildMessageArea(hollow, messages, allMessages),
+
+            TypingIndicatorHost(
+              names: typingNames,
+              paints: typingPaints,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_replyToMessageId != null) _buildReplyPreviewBar(),
+                  if (_staged.isNotEmpty) _buildStagedFilePreview(),
+                  StagedLinkArea(
+                    hollowLink: _stagedHollowLink,
+                    previewUrl: _stagedPreviewUrl,
+                    preview: _stagedPreview,
+                    previewLoading: _stagedPreviewLoading,
+                    onDismissHollowLink: _dismissStagedHollowLink,
+                    onDismissPreview: _dismissStagedPreview,
+                  ),
+                  _buildInputBar(hollow),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// All build-time ref.listen registrations. MUST be invoked from build():
+  /// Riverpod re-registers listeners per build and silently no-ops a
+  /// registration made anywhere else.
+  void _registerBuildListeners() {
+    // The cooldown derives from my newest message in this list, which counts a
+    // history load, an optimistic send and a sibling device's send alike.
+    ref.listen<List<ChannelChatMessage>?>(
+        channelChatProvider.select((m) => m[_stateKey]),
+        (_, _) => _recomputeSlowMode());
+    // Following re-pins to the newest row; reading history freezes the display
+    // so the view never shifts mid-read.
+    ref.listen<Map<String, List<ChannelChatMessage>>>(
+        channelChatProvider, _onMessageListGrowth);
+    ref.listen<ChannelWindow?>(
+        channelWindowProvider.select((m) => m[_stateKey]), _onWindowChanged);
+    // Peeked rows put below the screen (scrolling back down, the stretch joined) keep
+    // the row on screen in place; a page that grew the list looks again.
+    ref.listen<ChannelPeek?>(channelPeekProvider.select((m) => m[_stateKey]), (prev, next) {
+      _pager?.holdPlace();
+      if (prev?.rows.length != next?.rows.length || prev?.nudge != next?.nudge) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _pager?.onPositions();
+        });
+      }
+    });
+    // A block can hide every row in memory: read on until one shows.
+    ref.listen(blockedUsersProvider, (_, _) {
+      _pager?.revealPastHidden().catchError((_) {});
+    });
+    // A message arriving while the window is unfocused counts as unread, and if
+    // this channel was already open at the bottom nothing else clears it: the
+    // scroll handler only marks seen on a bottom re-ENTRY.
+    ref.listen<bool>(windowFocusedProvider, _onWindowFocusChanged);
+    // Files pushed while this channel was off screen kept only their card: pull
+    // the ones in view once it is back (window restored, split pane shown).
+    ref.listen<bool>(
+        channelsOnScreenProvider.select((s) => s.contains(
+            (serverId: widget.serverId, channelId: widget.channelId))),
+        (prev, shown) {
+      if (shown && prev != true) _fileSweep.onMoved();
+    });
+    // Opened by the global shortcut, which cannot focus the field itself.
+    ref.listen<bool>(chatSearchOpenProvider, _onSearchOpenChanged);
+    // "Mention", posted from a surface that has no reference to this composer.
+    ref.listen<ComposerInsert?>(composerInsertProvider, _onComposerInsert);
+  }
+
+  /// Appends the text of a [ComposerInsert] addressed to THIS channel.
+  ///
+  /// The scope check keeps a mention out of the other pane in split view, and
+  /// the sequence check stops an unrelated rebuild applying it twice.
+  void _onComposerInsert(ComposerInsert? prev, ComposerInsert? next) {
+    if (next == null) return;
+    if (next.scope != ComposerInsert.channelScope(
+        widget.serverId, widget.channelId)) {
+      return;
+    }
+    if (next.seq == _lastComposerInsertSeq) return;
+    _lastComposerInsertSeq = next.seq;
+    _appendToComposer(next.text);
+    final person = next.person;
+    if (person != null && mentionServerId != null) {
+      final start = _controller.text.length - next.text.length;
+      pickMention(start, start + next.text.trimRight().length, person);
+    }
+  }
+
+  /// Appends [text] at the end, with the space that separates it from whatever
+  /// was already typed.
+  void _appendToComposer(String text) {
+    final current = _controller.text;
+    final needsGap = current.isNotEmpty && !current.endsWith(' ');
+    final combined = '$current${needsGap ? ' ' : ''}$text';
+    _controller.value = TextEditingValue(
+      text: combined,
+      selection: TextSelection.collapsed(offset: combined.length),
+    );
+    _focusNode.requestFocus();
+  }
+
+  void _onMessageListGrowth(Map<String, List<ChannelChatMessage>>? prev,
+      Map<String, List<ChannelChatMessage>> next) {
+    final before = prev?[_stateKey] ?? const <ChannelChatMessage>[];
+    final after = next[_stateKey] ?? const <ChannelChatMessage>[];
+    if (identical(before, after)) return;
+    if (_frozenLen != null) {
+      // Older rows on top, a trim or a delete: the freeze keeps ending at the same row.
+      _frozenLen = frozenLenAfter(before, after, _frozenLen);
+      _pager?.holdPlace();
+      return;
+    }
+    if (_window.detached) {
+      _pager?.holdPlace();
+      return;
+    }
+    if (after.length <= before.length) {
+      if (!_isNearBottom) _pager?.holdPlace();
+      return;
+    }
+    if (!_isNearBottom) {
+      // Scroll-away raced the freeze, so freeze at the newest row shown before the
+      // growth and hold this arrival back too (rows put on top stay shown).
+      _frozenLen = frozenLenAfter(before, after, before.length);
+      _pager?.holdPlace();
+      return;
+    }
+    _jumpToBottom();
+  }
+
+  /// A window letting its newest rows go holds arrivals itself, so nothing is frozen;
+  /// a jump back to the newest rows lands at the bottom.
+  void _onWindowChanged(ChannelWindow? prev, ChannelWindow? next) {
+    if (next == null) return;
+    if (next.detached && _frozenLen != null) _frozenLen = null;
+    if (prev != null && next.resetSeq != prev.resetSeq) _jumpToBottom();
+    if (prev?.ownPastEndMs != next.ownPastEndMs) _recomputeSlowMode();
+  }
+
+  void _onWindowFocusChanged(bool? prev, bool focused) {
+    if (!focused || prev == true) return;
+    if (!_isNearBottom || _frozenLen != null) return;
+    final msgs = ref.read(channelChatProvider)[_stateKey];
+    if (msgs == null || msgs.isEmpty) return;
+    ref.read(unreadProvider.notifier).markChannelSeen(
+        widget.serverId,
+        widget.channelId,
+        ref
+            .read(channelChatProvider.notifier)
+            .latestIdOf(widget.serverId, widget.channelId));
+  }
+
+  void _onSearchOpenChanged(bool? prev, bool next) {
+    if (next && !(prev ?? false)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _searchFocusNode.requestFocus();
+      });
+    }
+    if (!next && (prev ?? false)) {
+      _searchController.clear();
+      setState(_search.clear);
+    }
+  }
+
+  /// Channel header: name, badges, connection status and pane actions.
+  ///
+  /// A narrow window can leave this only a couple of hundred pixels, so it sheds
+  /// its non-controls first: losing the members toggle behind an overflow would
+  /// strand the panel open with no way back.
+  Widget _buildHeader(HollowTheme hollow) {
+    final searchOpen = ref.watch(chatSearchOpenProvider);
+    final isSplit = ref.watch(splitViewProvider).isSplit;
+    final membersOpen = ref.watch(memberPanelProvider);
+    final pinKey = '${widget.serverId}:${widget.channelId}';
+    final pinnedIds = ref.watch(pinnedProvider)[pinKey] ?? const <String>[];
+    final pinCount = ref.watch(shownPinCountProvider(pinKey));
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      return ChatHeaderBar(
+        leading: Icon(
+            widget.headerTitle != null
+                ? LucideIcons.messageSquare
+                : _isConference
+                    ? LucideIcons.video
+                    : widget.isVoice
+                        ? LucideIcons.volume2
+                        : LucideIcons.hash,
+            size: 20,
+            color: hollow.textTertiary),
+        title: widget.headerTitle ?? widget.channelName,
+        badges: [
+          if (_isConference)
+            const HollowTooltip(
+              message:
+                  "Meeting chat isn't stored. It disappears when the meeting ends",
+              child: HollowBadge('Ephemeral'),
+            ),
+          if ((ref.watch(serverIsNsfwProvider(widget.serverId)).valueOrNull ??
+                  false) ||
+              ref.watch(channelInfoProvider((
+                serverId: widget.serverId,
+                channelId: widget.channelId
+              )).select((c) => c?.nsfw ?? false)))
+            const NsfwBadge(),
+        ],
+        status: width >= 480
+            ? _ChannelConnectionStatus(
+                serverId: widget.serverId,
+                channelId: widget.channelId,
+              )
+            : null,
+        actions: [
+          // Hidden while nothing is pinned in this channel.
+          if (pinCount > 0)
+            HollowIconButton(
+              icon: LucideIcons.pin,
+              count: '$pinCount',
+              label: '$pinCount pinned message${pinCount == 1 ? '' : 's'}',
+              onPressed: () => _showPinnedMessages(context, pinnedIds),
+            ),
+          HollowIconButton(
+            icon: LucideIcons.search,
+            label: 'Search messages',
+            selected: searchOpen,
+            onPressed: () {
+              ref.read(chatSearchOpenProvider.notifier).state = !searchOpen;
+              if (!searchOpen) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _searchFocusNode.requestFocus();
+                });
+              }
+            },
+          ),
+          // Members and split view are server concepts; a conference shows
+          // its participants in the call area instead, and a chat docked
+          // beside a stage is that side's ONE panel. Members come last, next
+          // to the panel they open.
+          if (width >= 200 &&
+              !_docked &&
+              ref.watch(layoutModeProvider) == LayoutMode.dock)
+            HollowIconButton(
+              icon: LucideIcons.columns,
+              label: isSplit ? 'Close this pane' : 'Split view',
+              selected: isSplit,
+              onPressed: _handleSplitToggle,
+            ),
+          if (!_docked)
+            HollowIconButton(
+              icon: LucideIcons.users,
+              label: membersOpen ? 'Hide members' : 'Show members',
+              selected: membersOpen,
+              onPressed: () =>
+                  ref.read(memberPanelProvider.notifier).state = !membersOpen,
+            ),
+        ],
+      );
+    });
+  }
+  /// In-channel message search: query field + up to 20 tappable results.
+  Widget _buildSearchBar(HollowTheme hollow) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HollowSpacing.md,
+        vertical: HollowSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: hollow.surface,
+        border: Border(bottom: BorderSide(color: hollow.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          HollowTextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            hintText: 'Search in #${widget.channelName}',
+            autofocus: true,
+            isDense: true,
+            prefixIcon: const Icon(LucideIcons.search, size: 16),
+            onChanged: _onSearch,
+          ),
+          ChatSearchResultsView<storage_api.StoredChannelMessage>(
+            results: _search,
+            hidden: (hit) => ref.read(peerBlockedProvider(hit.senderId)),
+            itemBuilder: (hit) => _buildSearchResultTile(hollow, hit),
+            onRetry: () => _onSearch(_searchController.text),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchResultTile(
+      HollowTheme hollow, storage_api.StoredChannelMessage msg) {
+    // Collapse device to master so a result shows the person, not a raw device
+    // id.
+    final links = ref.watch(deviceLinkProvider);
+    final searchMaster = links.identityOf(msg.senderId);
+    final senderProfile =
+        ref.watch(profileProvider.select((p) => p[searchMaster]));
+    final senderNickname = ref.watch(serverNicknamesProvider(widget.serverId)
+        .select((n) => n[searchMaster]));
+    final isMe = searchMaster ==
+        links.identityOf(ref.watch(identityProvider).peerId ?? '');
+    return ChatSearchResultRow(
+      name: serverDisplayNameForPeer(
+        senderProfile,
+        searchMaster,
+        nickname: senderNickname ?? '',
+      ),
+      namePaint: ref.personNamePaint(searchMaster, hollow, isSelf: isMe),
+      time: DateTime.fromMillisecondsSinceEpoch(msg.timestamp),
+      text: msg.text,
+      onTap: () => _jumpToSearchResult(msg),
+    );
+  }
+
+  /// Closes search and scrolls to the tapped result. The index is against the
+  /// DISPLAY list, possibly frozen, which is what [_scrollToMessage] takes.
+  void _jumpToSearchResult(storage_api.StoredChannelMessage msg) {
+    final messages =
+        _displayMessages(ref.read(channelChatProvider)[_stateKey] ?? []);
+    final idx = messages.indexWhere((m) => m.messageId == msg.messageId);
+    ref.read(chatSearchOpenProvider.notifier).state = false;
+    _searchController.clear();
+    setState(_search.clear);
+    if (idx != -1) {
+      _scrollToMessage(idx);
+    } else if (msg.messageId != null) {
+      _jumpFar(msg.messageId!);
+    }
+  }
+
+  /// The message list area: permission gate, empty state, list and unread pill.
+  Widget _buildMessageArea(
+    HollowTheme hollow,
+    List<ChannelChatMessage> messages,
+    List<ChannelChatMessage> allMessages,
+  ) {
+    final perms =
+        ref.watch(myPermissionsProvider(widget.serverId)).valueOrNull ??
+            Permission.all;
+    if (perms & Permission.readMessages == 0) {
+      return const Expanded(
+        child: HollowEmptyState(
+          glyph: LucideIcons.eyeOff,
+          title: 'You don\'t have permission to read messages in this channel',
+        ),
+      );
+    }
+    return Expanded(
+      child: Stack(
+        children: [
+          _buildMessageListLayer(hollow, messages),
+          _buildUnreadPillOverlay(allMessages),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessageListLayer(
+      HollowTheme hollow, List<ChannelChatMessage> messages) {
+    return MessageActionBarScope(
+      child: Builder(
+        builder: (scopeContext) => Container(
+            color: hollow.background,
+            child: messages.isEmpty
+                ? chatHistoryPlaceholder(
+                    loaded: _historyLoaded,
+                    failed: _historyFailed,
+                    onRetry: () {
+                      setState(() {
+                        _historyLoaded = false;
+                        _historyFailed = false;
+                      });
+                      _loadHistory();
+                    },
+                    start: () => channelConversationStart(widget.channelName,
+                        serverId: widget.serverId,
+                        channelId: widget.channelId,
+                        isVoice: widget.isVoice),
+                  )
+                : _buildMessageList(hollow, messages),
+          ),
+      ),
+    );
+  }
+
+  /// The reversed message list plus the per-build row precomputes.
+  Widget _buildMessageList(
+      HollowTheme hollow, List<ChannelChatMessage> messages) {
+    ref
+        .read(postMentionsProvider(widget.serverId).notifier)
+        .judge(messages);
+    final mentions = ref.watch(postMentionsProvider(widget.serverId));
+    // Once per build rather than per ROW per rebuild: an O(n) scan for the
+    // reply target.
+    final replyIndexById = <String, int>{
+      for (var i = 0; i < messages.length; i++)
+        if (messages[i].messageId != null) messages[i].messageId!: i,
+    };
+    // A reply or jump to an album item lands on the album's row.
+    for (final e in _albums.anchorIdByItemId.entries) {
+      final anchorIndex = replyIndexById[e.value];
+      if (anchorIndex != null) replyIndexById.putIfAbsent(e.key, () => anchorIndex);
+    }
+    // One computation per build feeds both the rail's mark and the row that
+    // carries the line (issue #54).
+    final visit = ref.watch(unreadMarkerProvider)[
+        channelMarkerKey(widget.serverId, widget.channelId)];
+    final peekIds = _peek?.ids ?? const <String>{};
+    final unreadIndex = unreadDividerIndex(
+      count: messages.length,
+      entrySeenId: _albumRowId(visit?.from),
+      messageIdAt: (i) => messages[i].messageId,
+      // A peeked row is never unread (T5).
+      isMineAt: (i) => messages[i].isMe || peekIds.contains(messages[i].messageId),
+      isLiveAt: (i) => visit?.live.contains(messages[i].messageId) ?? false,
+    );
+    return MediaViewerScope(
+      mediaContext: MediaContext(
+        contextType: 'channel',
+        contextId: '${widget.serverId}:${widget.channelId}',
+      ),
+      actions: _mediaActions(),
+      child: NotificationListener<ScrollNotification>(
+      onNotification: (n) => _pager?.onScrollNotification(n) ?? false,
+      child: reversedChatList(
+      context: context,
+      listKey: ValueKey('ch-list-${widget.serverId}-${widget.channelId}'),
+      itemScrollController: _itemScrollController,
+      itemPositionsListener: _itemPositionsListener,
+      scrollOffsetController: _scrollOffsetController,
+      itemCount: messages.length,
+      indexByMessageId: replyIndexById,
+      // Through the pane, not the raw controller: the display list is frozen
+      // while reading, so index 0 is not the newest message until the freeze is
+      // released (issue #54).
+      onJumpToNewest: _scrollToBottom,
+      unreadRevIndex:
+          unreadIndex == null ? null : messages.length - 1 - unreadIndex,
+      itemBuilder: (context, revIndex) => _buildMessageRow(
+        context,
+        revIndex,
+        messages,
+        replyIndexById,
+        mentions,
+        unreadIndex,
+      ),
+      ),
+      ),
+    );
+  }
+
+  /// What the media viewer may do to a message of this channel.
+  MediaViewerActions _mediaActions() => MediaViewerActions(
+        onReply: (messageId) {
+          final msg = _messageById(messageId);
+          if (msg != null) _replyFor(msg)?.call();
+        },
+        onJumpTo: _jumpToMessageId,
+        onDelete: _deleteMessage,
+        onReact: (messageId, emoji) async {
+          final msg = _messageById(messageId);
+          if (msg != null) await _toggleReaction(msg, emoji);
+        },
+        onSaveAs: _saveFile,
+      );
+
+  ChannelChatMessage? _messageById(String messageId) {
+    final messages = ref.read(channelChatProvider)[_stateKey] ?? const [];
+    for (final m in messages) {
+      if (m.messageId == messageId) return m;
+    }
+    return null;
+  }
+
+  void _jumpToMessageId(String messageId, {bool far = true}) {
+    final messages =
+        _displayMessages(ref.read(channelChatProvider)[_stateKey] ?? []);
+    final rowId = _albums.anchorIdByItemId[messageId] ?? messageId;
+    final index = messages.indexWhere((m) => m.messageId == rowId);
+    if (index != -1) {
+      _scrollToMessage(index);
+    } else if (far) {
+      _jumpFar(messageId);
+    }
+  }
+
+  /// A row this device keeps but the pane does not hold: move the window to it, then
+  /// scroll there once it is drawn.
+  Future<void> _jumpFar(String messageId) async {
+    final moved = await ref
+        .read(channelChatProvider.notifier)
+        .jumpTo(widget.serverId, widget.channelId, messageId);
+    if (!moved || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jumpToMessageId(messageId, far: false);
+    });
+  }
+
+  /// One chat row. [revIndex] is the reversed builder index.
+  Widget _buildMessageRow(
+    BuildContext context,
+    int revIndex,
+    List<ChannelChatMessage> messages,
+    Map<String, int> replyIndexById,
+    Map<PostWords, bool> mentions,
+    int? unreadIndex,
+  ) {
+    // Map the reversed builder index back to chronological order; all row logic
+    // below stays in chronological terms.
+    final index = messages.length - 1 - revIndex;
+    final msg = messages[index];
+    final peek = _peek;
+    final peekIds = peek?.ids ?? const <String>{};
+    final peeked = peekIds.contains(msg.messageId);
+    // Grouping collapses each sender to its MASTER, or a person writing from
+    // two devices reads as two people; `isMe` folds into the same-master test.
+    final links = ref.watch(deviceLinkProvider);
+    final isAlbum = _albums.itemsFor(msg.messageId) != null;
+    final showHeader = index == 0 ||
+        !shouldGroup(
+          currentIsMe: false,
+          previousIsMe: false,
+          currentTime: msg.timestamp,
+          previousTime: messages[index - 1].timestamp,
+          currentSenderId: links.identityOf(msg.senderId),
+          previousSenderId: links.identityOf(messages[index - 1].senderId),
+        );
+    final bubble = _buildBubble(msg, index, showHeader, messages, replyIndexById,
+        mentions, _tilingAt(messages, index, showHeader, links), peeked: peeked);
+    // A peeked row is read-only: copy its text, nothing else.
+    final wrapper = peeked
+        ? MessageHoverWrapper(
+            isMe: false,
+            messageId: msg.messageId,
+            currentText: msg.text,
+            isEditing: false,
+            onCopy: _copyFor(context, msg),
+            child: bubble,
+          )
+        : MessageHoverWrapper(
+      isMe: msg.isMe,
+      messageId: msg.messageId,
+      currentText: msg.text,
+      isEditing:
+          _editingMessageId != null && _editingMessageId == msg.messageId,
+      onEditStart: _editStartFor(msg, revIndex),
+      onEditSubmit: (newText) {
+        _endEdit();
+        _submitEdit(msg, newText);
+      },
+      onEditCancel: _endEdit,
+      onDelete: _deleteFor(msg),
+      onReply: _replyFor(msg),
+      onReaction: !_isConference && msg.messageId != null && !_notSent(msg)
+          ? (emoji) => _toggleReaction(msg, emoji)
+          : null,
+      onPin: _pinFor(msg),
+      isPinned: _pinAction(msg) == PinAction.unpin,
+      // An album row's file actions would act on its first item only; the
+      // viewer offers them per item instead.
+      onDownload: isAlbum ? null : _downloadFor(context, msg),
+      // The hover bar and the message menu mirror the card: no Download while
+      // nobody can serve the file.
+      fileAttachment: isAlbum ? null : msg.fileAttachment,
+      onCopy: _copyFor(context, msg),
+      onCopyImage: isAlbum ? null : _copyImageFor(context, msg),
+      onInfo: _infoFor(context, msg),
+      onReport: _reportFor(context, msg, links),
+      child: bubble,
+    );
+    final row = dateSeparatedChatRow(
+      rowKey: msg.messageId ?? index,
+      timestamp: msg.timestamp,
+      prevTimestamp: index > 0 ? messages[index - 1].timestamp : null,
+      showHeader: showHeader,
+      // This list carries the scroll rail, so the date rule gives that width
+      // back and keeps its two ends level.
+      railGutter: true,
+      unreadDivider: index == unreadIndex,
+      child: wrapper,
+    );
+    return peekRow(
+      context,
+      serverId: widget.serverId,
+      peek: peek,
+      peekIds: peekIds,
+      messages: messages,
+      index: index,
+      row: row,
+      onOlderAgain: () => ref.read(channelPeekProvider.notifier).loadOlder(widget.serverId, widget.channelId, again: true),
+      onNewerAgain: () => ref.read(channelPeekProvider.notifier).loadNewer(widget.serverId, widget.channelId, again: true),
+    );
+  }
+
+  /// Sticker tiling for the row at [index]. `showHeader` IS "not grouped with
+  /// the previous", and grouping compares MASTER identities.
+  ({bool prev, bool next}) _tilingAt(
+    List<ChannelChatMessage> messages,
+    int index,
+    bool showHeader,
+    DeviceLinkState links,
+  ) {
+    bool candidate(ChannelChatMessage m) => stickerTileCandidate(
+          text: m.text,
+          hasReply: m.replyToMid != null,
+          hasReactions: m.reactions.isNotEmpty,
+          hasFile: m.fileAttachment != null,
+          isEdited: m.editedAt != null,
+        );
+    final next = index + 1 < messages.length ? messages[index + 1] : null;
+    return stickerTilingFor(
+      selfIsSticker: candidate(messages[index]),
+      prevIsSticker: index > 0 && candidate(messages[index - 1]),
+      groupedWithPrev: !showHeader,
+      nextIsSticker: next != null && candidate(next),
+      groupedWithNext: next != null &&
+          shouldGroup(
+            currentIsMe: false,
+            previousIsMe: false,
+            currentTime: next.timestamp,
+            previousTime: messages[index].timestamp,
+            currentSenderId: links.identityOf(next.senderId),
+            previousSenderId: links.identityOf(messages[index].senderId),
+          ),
+    );
+  }
+
+  Widget _buildBubble(
+    ChannelChatMessage msg,
+    int index,
+    bool showHeader,
+    List<ChannelChatMessage> messages,
+    Map<String, int> replyIndexById,
+    Map<PostWords, bool> mentions,
+    ({bool prev, bool next}) tiling, {
+    bool peeked = false,
+  }) {
+    String? replySenderId;
+    String? replySender;
+    String? replyText;
+    String? replyImagePath;
+    int? replyIndex;
+    if (msg.replyToMid != null) {
+      final idx = replyIndexById[msg.replyToMid] ?? -1;
+      if (idx != -1) {
+        replyIndex = idx;
+        final original = _albumItemById(messages[idx], msg.replyToMid!);
+        replyText = _messagePreviewText(original);
+        // Collapse device to master so the reply preview shows the sender, not
+        // a device id.
+        final origMaster =
+            ref.watch(deviceLinkProvider).identityOf(original.senderId);
+        replySenderId = origMaster;
+        replySender = serverDisplayNameFor(
+          ref.watch(profileProvider),
+          origMaster,
+          nickname:
+              ref.watch(serverNicknamesProvider(widget.serverId))[origMaster] ??
+                  '',
+        );
+        if (original.fileAttachment?.isImage == true) {
+          replyImagePath = original.fileAttachment?.diskPath;
+        }
+      }
+    }
+    final albumMessages = _albums.itemsFor(msg.messageId);
+    return ChannelMessageBubble(
+      message: msg,
+      serverId: widget.serverId,
+      showHeader: showHeader,
+      album: albumMessages == null
+          ? null
+          : channelAlbumItems(albumMessages,
+              identityOf: ref.read(deviceLinkProvider).identityOf),
+      replyToSenderId: replySenderId,
+      replyToSenderName: replySender,
+      replyToText: replyText,
+      replyToImagePath: replyImagePath,
+      isHighlighted: _highlightIndex == index,
+      isMentioned: !msg.isMe && (mentions[postWords(msg)] ?? false),
+      onReplyTap:
+          replyIndex != null ? () => _scrollToMessage(replyIndex!) : null,
+      onToggleReaction: !peeked && msg.messageId != null
+          ? (emoji) => _toggleReaction(msg, emoji)
+          : null,
+      tileWithPrev: tiling.prev,
+      tileWithNext: tiling.next,
+    );
+  }
+
+  // Row action callbacks. Null hides the affordance for this message, and
+  // conference chat is RAM-only MLS text: no CRDT-backed edit, delete, reply or
+  // pin, and no Ed25519 proof.
+
+  VoidCallback? _editStartFor(ChannelChatMessage msg, int revIndex) {
+    final canEdit = !_isConference &&
+        msg.messageId != null &&
+        msg.isMe &&
+        msg.fileAttachment == null;
+    if (!canEdit) return null;
+    return () {
+      // Positions and jumpTo live in the REVERSED index space.
+      final positions = _itemPositionsListener.itemPositions.value;
+      final current = positions.where((p) => p.index == revIndex).firstOrNull;
+      final alignment = current?.itemLeadingEdge ?? 0.3;
+      setState(() => _editingMessageId = msg.messageId);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_itemScrollController.isAttached) return;
+        _itemScrollController.jumpTo(
+          index: revIndex,
+          alignment: alignment,
+        );
+      });
+    };
+  }
+
+  /// Typing goes back to the composer once an edit ends, so a keyboard-only
+  /// edit (Up, change, Enter or Escape) ends where it began (#103).
+  void _endEdit() {
+    setState(() => _editingMessageId = null);
+    _focusNode.requestFocus();
+  }
+
+  /// Up in the empty composer (#103). Searches the whole channel, so a frozen
+  /// view (scrolled up) is released when there is something to edit.
+  bool _editNewestOwn() {
+    if (_window.detached) {
+      // The newest own post may be past the bottom of a window far back: back to the
+      // newest rows first, then look.
+      ref
+          .read(channelChatProvider.notifier)
+          .resetToNewest(widget.serverId, widget.channelId)
+          .then((_) {
+        if (mounted && !_window.detached) _editNewestOwn();
+      }).catchError((_) {});
+      return true;
+    }
+    final all = ref.read(channelChatProvider)[_stateKey] ??
+        const <ChannelChatMessage>[];
+    final frozen = _frozenLen;
+    _frozenLen = null;
+    final start = editNewestAction(_displayMessages(all), _editStartFor);
+    if (start == null) {
+      _frozenLen = frozen;
+      _displayMessages(all);
+      return false;
+    }
+    start();
+    return true;
+  }
+
+  VoidCallback? _deleteFor(ChannelChatMessage msg) {
+    if (_isConference || msg.messageId == null || !msg.isMe) return null;
+    final album = _albums.itemsFor(msg.messageId);
+    if (album == null) return () => _deleteMessage(msg.messageId!);
+    return () async {
+      if (!await confirmDeleteAlbum(context, album.length)) return;
+      for (final item in album) {
+        if (item.messageId != null) await _deleteMessage(item.messageId!);
+      }
+    };
+  }
+
+  Future<void> _deleteMessage(String messageId) async {
+    try {
+      await ref.read(channelChatProvider.notifier).deleteMessage(
+          widget.serverId, widget.channelId, messageId);
+    } catch (e) {
+      if (!mounted) return;
+      HollowToast.show(context,
+          friendlyError(e, fallback: "Couldn't delete the message. Try again."),
+          type: HollowToastType.error);
+    }
+  }
+
+  Future<void> _submitEdit(ChannelChatMessage msg, String newText) async {
+    final messageId = msg.messageId!;
+    try {
+      await ref.read(channelChatProvider.notifier).editMessage(
+          widget.serverId, widget.channelId, messageId, newText,
+          mentions: mentionListOf(newText,
+              spansAfterEdit(msg.text, msg.mentions?.list, newText)));
+    } catch (e) {
+      if (!mounted) return;
+      HollowToast.show(context,
+          friendlyError(e, fallback: "Your edit didn't save. Try again."),
+          type: HollowToastType.error);
+      return;
+    }
+    if (!mounted) return;
+    _resyncPreviewAfterEdit(messageId, newText);
+  }
+
+  /// Keeps the card honest after an edit (issue #45), like the DM twin.
+  Future<void> _resyncPreviewAfterEdit(String messageId, String newText) async {
+    if (!ref.read(linkPreviewsEnabledProvider)) return;
+    final key = '${widget.serverId}:${widget.channelId}';
+    final msgs =
+        ref.read(channelChatProvider)[key] ?? const <ChannelChatMessage>[];
+    final idx = msgs.indexWhere((m) => m.messageId == messageId);
+    final oldUrl = idx == -1 ? null : msgs[idx].linkPreview?.url;
+    final newUrl = _urlRegex.firstMatch(newText)?.group(0);
+
+    if (newUrl == oldUrl) return;
+    if (newUrl == null) {
+      _attachPreview(messageId, null);
+      return;
+    }
+    if (extractHollowLinks(newUrl).isNotEmpty) {
+      if (oldUrl != null) _attachPreview(messageId, null);
+      return;
+    }
+    try {
+      final preview = await network_api.fetchLinkPreview(url: newUrl);
+      if (!mounted) return;
+      _attachPreview(messageId, preview);
+    } catch (_) {
+      // Leave the existing card rather than blanking it on a transient failure.
+    }
+  }
+
+  /// Whether [msg] is a file of ours that has no post, not sent or on its way:
+  /// nobody else knows its id, so it can only be sent again or deleted.
+  bool _notSent(ChannelChatMessage msg) =>
+      ref.read(notSentIdsProvider).contains(msg.messageId);
+
+  VoidCallback? _replyFor(ChannelChatMessage msg) {
+    if (_isConference || msg.messageId == null || _notSent(msg)) return null;
+    return () {
+      // Collapse device to master so the reply banner shows the person, not a
+      // raw device id.
+      final replyMaster =
+          ref.read(deviceLinkProvider).identityOf(msg.senderId);
+      final senderName = serverDisplayNameFor(
+        ref.read(profileProvider),
+        replyMaster,
+        nickname:
+            ref.read(serverNicknamesProvider(widget.serverId))[replyMaster] ??
+                '',
+      );
+      setState(() {
+        _replyToMessageId = msg.messageId;
+        _replyToText = _messagePreviewText(msg);
+        _replyToSenderName = senderName;
+        _replyToImagePath = msg.fileAttachment?.isImage == true
+            ? msg.fileAttachment?.diskPath
+            : null;
+      });
+      _focusNode.requestFocus();
+    };
+  }
+
+  Future<void> _toggleReaction(ChannelChatMessage msg, String emoji) async {
+    if (_notSent(msg)) return;
+    // A click outside the composer drops its focus on desktop; reacting is not
+    // leaving the conversation, so the next keystroke still lands in it.
+    if (_editingMessageId == null) _focusNode.requestFocus();
+    final localPeerId = ref.read(identityProvider).peerId ?? '';
+    final hasReacted = msg.reactions[emoji]?.contains(localPeerId) ?? false;
+    final notifier = ref.read(channelChatProvider.notifier);
+    try {
+      if (hasReacted) {
+        await notifier.removeReaction(
+            widget.serverId, widget.channelId, msg.messageId!, emoji);
+      } else {
+        await notifier.addReaction(
+            widget.serverId, widget.channelId, msg.messageId!, emoji);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      HollowToast.show(context,
+          friendlyError(e, fallback: "Your reaction didn't go through. Try again."),
+          type: HollowToastType.error);
+    }
+  }
+
+  /// [msg]'s pin action, from the node's verdict on this row: a row kept under a
+  /// pinned id that is not the pin offers none.
+  PinAction _pinAction(ChannelChatMessage msg) {
+    final mid = msg.messageId;
+    if (mid == null) return PinAction.none;
+    return ref.watch(pinRowActionProvider(('${widget.serverId}:${widget.channelId}', mid)));
+  }
+
+  VoidCallback? _pinFor(ChannelChatMessage msg) {
+    if (_isConference || msg.messageId == null || _notSent(msg)) return null;
+    final canPin = ref.watch(myPermissionsProvider(widget.serverId)).whenOrNull(
+            data: (perms) => (perms & Permission.manageChannels) != 0) ??
+        false;
+    if (!canPin || _pinAction(msg) == PinAction.none) return null;
+    return () => _togglePin(msg.messageId!);
+  }
+
+  Future<void> _togglePin(String messageId) async {
+    final action = await ref
+        .read(pinNotShownProvider.notifier)
+        .actionNow(widget.serverId, widget.channelId, messageId);
+    if (!mounted || action == PinAction.none) return;
+    final isPinned = action == PinAction.unpin;
+    try {
+      if (isPinned) {
+        await crdt_api.unpinMessage(
+          serverId: widget.serverId,
+          channelId: widget.channelId,
+          messageId: messageId,
+        );
+      } else {
+        await crdt_api.pinMessage(
+          serverId: widget.serverId,
+          channelId: widget.channelId,
+          messageId: messageId,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      HollowToast.show(
+          context,
+          friendlyError(e,
+              fallback: isPinned
+                  ? "Couldn't unpin the message. Try again."
+                  : "Couldn't pin the message. Try again."),
+          type: HollowToastType.error);
+    }
+  }
+
+  VoidCallback? _downloadFor(BuildContext context, ChannelChatMessage msg) {
+    final attachment = msg.fileAttachment;
+    if (attachment == null || !attachmentDownloadable(attachment)) {
+      return null;
+    }
+    return () => saveOrDownloadAttachment(this.context, ref, attachment,
+        fromVault: true);
+  }
+
+  VoidCallback? _copyFor(BuildContext context, ChannelChatMessage msg) {
+    if (msg.text.isEmpty || msg.text.startsWith('[file:')) return null;
+    return () {
+      Clipboard.setData(ClipboardData(text: msg.text));
+      HollowToast.show(context, 'Copied to clipboard',
+          type: HollowToastType.success);
+    };
+  }
+
+  VoidCallback? _copyImageFor(BuildContext context, ChannelChatMessage msg) {
+    final attachment = msg.fileAttachment;
+    if (attachment == null || attachment.diskPath == null || !attachment.isImage) {
+      return null;
+    }
+    return () async {
+      final ok = await copyImageToClipboard(attachment.diskPath!);
+      // itemBuilder shadows the State's context, and a list item disposes when
+      // scrolled away, so check THIS element.
+      if (context.mounted) {
+        HollowToast.show(
+          context,
+          ok ? 'Image copied to clipboard' : 'Failed to copy image',
+          type: ok ? HollowToastType.success : HollowToastType.error,
+        );
+      }
+    };
+  }
+
+  // MLS authenticates conference lines per message, so the Ed25519 proof dialog
+  // would only ever read "UNSIGNED".
+  /// Reports the author's MASTER identity; the message stays on this device.
+  VoidCallback? _reportFor(
+      BuildContext context, ChannelChatMessage msg, DeviceLinkState links) {
+    final master = links.identityOf(msg.senderId);
+    return reportMessageAction(
+      context,
+      isMe: msg.isMe,
+      senderMaster: master,
+      displayName: serverDisplayNameFor(
+        ref.read(profileProvider),
+        master,
+        nickname:
+            ref.read(serverNicknamesProvider(widget.serverId))[master] ?? '',
+      ),
+    );
+  }
+
+  VoidCallback? _infoFor(BuildContext context, ChannelChatMessage msg) {
+    if (_isConference || _notSent(msg)) return null;
+    return () {
+      final localPeerId = ref.read(identityProvider).peerId ?? '';
+      // The send side signs with the MASTER id, so the proof must verify
+      // against the master or a multi-device sender reads as invalid.
+      final senderPeerId = msg.isMe
+          ? localPeerId
+          : ref.read(deviceLinkProvider).identityOf(msg.senderId);
+      showMessageProofDialog(
+        context,
+        MessageProofData(
+          senderPeerId: senderPeerId,
+          senderDisplayName: serverDisplayNameFor(
+            ref.read(profileProvider),
+            senderPeerId,
+            nickname: ref.read(
+                    serverNicknamesProvider(widget.serverId))[senderPeerId] ??
+                '',
+          ),
+          text: msg.text,
+          // An edited message's signature covers the edit timestamp and the new
+          // text, so the canonical payload must be rebuilt from editedAt.
+          timestampMs: (msg.editedAt ?? msg.timestamp).millisecondsSinceEpoch,
+          signature: msg.signature,
+          publicKey: msg.publicKey,
+          messageId: msg.messageId,
+          context: '${widget.serverId}:${widget.channelId}',
+          msgType: 'ch',
+          fileAttachment: msg.fileAttachment,
+        ),
+      );
+    };
+  }
+
+  /// Unread pill, only for messages that arrived while scrolled up.
+  Widget _buildUnreadPillOverlay(List<ChannelChatMessage> allMessages) { // design-ignore: places the unread jump pill, not a label
+    final unreadCount = ref.watch(unreadProvider.select((s) =>
+        s.channelUnreadCounts['${widget.serverId}:${widget.channelId}'] ?? 0));
+    return Positioned(
+      bottom: HollowSpacing.md,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: UnreadJumpFade(
+          // A window far back holds what arrives apart from its rows.
+          count: !_showScrollPill
+              ? 0
+              : _window.detached
+                  ? unreadCount
+                  : unreadBelow(unreadCount,
+                      rows: allMessages.length, frozen: _frozenLen),
+          onTap: () {
+            _scrollToBottom();
+            // The display list may be frozen or far back, so mark seen against
+            // the TRUE newest message.
+            ref.read(unreadProvider.notifier).markChannelSeen(
+                  widget.serverId,
+                  widget.channelId,
+                  ref
+                      .read(channelChatProvider.notifier)
+                      .latestIdOf(widget.serverId, widget.channelId),
+                );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Typing indicator. Typing peers are DEVICE ids, collapsed to their master so
+  /// the master-keyed name lookup hits and one person shows once; our own
+  /// identity is excluded so a sibling never reads as "you are typing" (see
+  /// [typingMastersFor]).
+  (List<String>, List<NamePaint>) _typingNames(Set<String> typingPeers) {
+    if (typingPeers.isEmpty) return (const [], const []);
+    final masters = typingMastersFor(ref, typingPeers).toList();
+    final nicknames = ref.watch(serverNicknamesProvider(widget.serverId));
+    final profiles = ref.watch(profileProvider);
+    final hollow = HollowTheme.of(context);
+    return (
+      [
+        for (final master in masters)
+          serverDisplayNameFor(profiles, master,
+              nickname: nicknames[master] ?? ''),
+      ],
+      [for (final master in masters) ref.namePaint(master, hollow)],
+    );
+  }
+
+  Widget _buildReplyPreviewBar() {
+    return ChatReplyPreviewBar(
+      senderName: _replyToSenderName,
+      text: _replyToText,
+      imagePath: _replyToImagePath,
+      onCancel: _cancelReply,
+    );
+  }
+
+  void _cancelReply() {
+    setState(() {
+      _replyToMessageId = null;
+      _replyToText = null;
+      _replyToSenderName = null;
+      _replyToImagePath = null;
+    });
+  }
+
+  Widget _buildStagedFilePreview() {
+    return StagedAttachmentStrip(
+      items: _staged,
+      onRemove: (i) {
+        final gone = _staged[i];
+        setState(() => _staged = [..._staged]..removeAt(i));
+        unawaited(forgetPickedCopies([gone], kept: _staged));
+      },
+      onReorder: (from, to) =>
+          setState(() => _staged = reorderStaged(_staged, from, to)),
+    );
+  }
+
+  void _dismissStagedHollowLink() {
+    _urlDebounce?.cancel();
+    setState(() {
+      _stagedPreviewUrl = null;
+      _stagedHollowLink = null;
+    });
+  }
+
+  void _dismissStagedPreview() {
+    _urlDebounce?.cancel();
+    setState(() {
+      _stagedPreviewUrl = null;
+      _stagedPreview = null;
+      _stagedPreviewLoading = false;
+    });
+  }
+
+  /// Input bar: a blocked banner when posting is not allowed, else the voice
+  /// recorder or the composer row.
+  Widget _buildInputBar(HollowTheme hollow) {
+    final mute = ref.watch(myMuteStatusProvider(widget.serverId)).valueOrNull;
+    final canPost = ref.watch(canPostInChannelProvider(
+        (serverId: widget.serverId, channelId: widget.channelId)));
+    // Keeps the grant-expiry timer alive while this channel is open: a lapsed
+    // temporary grant emits no network event, so this timer is what evicts us.
+    ref.watch(myChannelGrantProvider(
+        (serverId: widget.serverId, channelId: widget.channelId)));
+    final removed =
+        _isConference ? null : recoveryComposerBlock(ref, widget.serverId);
+    if (ref.watch(serverRelayDeniedProvider(widget.serverId))) {
+      return RelayDeniedNotice(
+          serverId: widget.serverId, meeting: _isConference);
+    }
+    final elsewhere = ref.watch(serverElsewhereProvider(widget.serverId));
+    if (elsewhere != null) {
+      return RelayElsewhereNotice(
+          serverId: widget.serverId,
+          relay: elsewhere.relay,
+          owned: elsewhere.owned);
+    }
+    if (!canPost || mute != null || removed != null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HollowSpacing.md,
+          vertical: HollowSpacing.lg,
+        ),
+        decoration: BoxDecoration(
+          color: hollow.surface,
+          border: Border(top: BorderSide(color: hollow.border)),
+        ),
+        child: Center(
+          child: Text(
+            removed ??
+                _muteBannerText(mute) ??
+                'You don\'t have permission to send messages in this channel',
+            style: HollowTypography.bodySmall.copyWith(
+              color: hollow.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+    return chatInputBarShell(
+      hollow,
+      flushTop: _replyToMessageId != null ||
+          _staged.isNotEmpty ||
+          _stagedPreviewUrl != null,
+      child: _isRecordingVoice
+          ? VoiceRecorderBar(
+              onFinished: _stageVoiceMessage,
+              onCancelled: () => setState(() => _isRecordingVoice = false),
+            )
+          : _buildComposerRow(hollow),
+    );
+  }
+  Widget _buildComposerRow(HollowTheme hollow) {
+    return ChatComposerRow(
+      controller: _controller,
+      focusNode: _focusNode,
+      layerLink: _mentionLayerLink,
+      hintText: widget.isVoice
+          ? 'Message ${widget.channelName}'
+          : 'Message #${widget.channelName}',
+      onChanged: _onTextChanged,
+      onKey: _handleComposerKey,
+      enterSends: true,
+      // Conference chat is RAM-only text, so a file or voice send would ride
+      // the persisting channel pipeline. Hidden, not disabled.
+      onAttach: _isConference ? null : _pickAndStageFile,
+      onRecord: _isConference ? null : _startVoiceRecording,
+      onExpressions: _openExpressions,
+      onSend: _handleSend,
+      hasStaged: _staged.isNotEmpty || _stagedPreviewUrl != null,
+      beforeSend: _slowModeReadyAt != null ? _buildSlowModeCountdown() : null,
+    );
+  }
+
+  void _startVoiceRecording() {
+    // A voice note is audio, not media, so a media-only channel refuses it
+    // before recording rather than after.
+    if (_channelMediaOnly) {
+      HollowToast.show(
+        context,
+        'This is a media-only channel. Voice messages can\'t be posted here',
+        type: HollowToastType.info,
+      );
+      return;
+    }
+    setState(() => _isRecordingVoice = true);
+  }
+
+  Widget _buildSlowModeCountdown() {
+    final secs =
+        (_slowModeReadyAt!.difference(DateTime.now()).inSeconds + 1).clamp(1, 3600);
+    return HollowBadge('${secs}s',
+        kind: HollowBadgeKind.warning, icon: LucideIcons.timer);
+  }
+
+  KeyEventResult _handleComposerKey(KeyEvent event) {
+    final mentionResult = _handleMentionOverlayKey(event);
+    if (mentionResult != null) return mentionResult;
+    final emoteResult = _emoteAutocomplete.handleKey(event);
+    if (emoteResult == KeyEventResult.handled) return emoteResult;
+    return handleChatInputKey(
+      event, _controller, _focusNode, _handleSend,
+      onPasteFiles: _stagePastedFiles,
+      formatBindings: ref.read(appShortcutsProvider).valueOrNull,
+      onEditLast: _editNewestOwn,
+    );
+  }
+
+  /// Navigation keys while the @mention overlay is open. Null means this was not
+  /// one, so the next handler gets it.
+  KeyEventResult? _handleMentionOverlayKey(KeyEvent event) {
+    if (_mentionOverlay == null ||
+        (event is! KeyDownEvent && event is! KeyRepeatEvent) ||
+        keyBelongsToIme(event, _controller.value, withTab: true)) {
+      return null;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _moveMentionSelection(1);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _moveMentionSelection(-1);
+      return KeyEventResult.handled;
+    }
+    if (isEnterKey(event.logicalKey) ||
+        event.logicalKey == LogicalKeyboardKey.tab) {
+      final selected = _mentionSelectedIndex;
+      if (selected != null) _acceptMention(_mentionCandidates[selected]);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      dismissMentions();
+      return KeyEventResult.handled;
+    }
+    return null;
+  }
+
+  void _moveMentionSelection(int delta) {
+    setState(() {
+      _mentionSelectedIndex =
+          ((_mentionSelectedIndex ?? (delta > 0 ? -1 : _mentionCandidates.length)) +
+                  delta)
+              .clamp(0, _mentionCandidates.length - 1);
+    });
+    _showMentionOverlay();
+  }
+}
+
+/// Connection, encryption and sync status for a channel header.
+class _ChannelConnectionStatus extends ConsumerWidget {
+  final String serverId;
+  final String channelId;
+
+  const _ChannelConnectionStatus({
+    required this.serverId,
+    required this.channelId,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Presence is device-keyed while server members are master-keyed, so this
+    // collapses through the master or a multi-device member reads as Offline.
+    final online = ref.watch(onlineIdentitiesProvider);
+    final membersAsync = ref.watch(serverMembersProvider(serverId));
+    final localPeerId = ref.watch(identityProvider).peerId;
+    // "Offline" is about US, not about an empty room (issue #23): with the relay
+    // link up this header must never claim we are offline.
+    final linkDown = ownLinkOfflineStatus(ref, key: ValueKey('conn-$serverId'));
+    if (linkDown != null) return linkDown;
+    final isCustomRelay =
+        ref.watch(relayDomainProvider) != kDefaultRelayDomain;
+
+    ConnectionStage stageFor(bool anyOnline) {
+      // Online members in a WS room are already inside the MLS group.
+      if (anyOnline) return ConnectionStage.encrypted;
+      if (isCustomRelay) return ConnectionStage.customNetwork;
+      return ConnectionStage.alone;
+    }
+
+    return membersAsync.when(
+      data: (members) {
+        final anyOnline = members
+            .any((m) => m.peerId != localPeerId && online.contains(m.peerId));
+        final stage = stageFor(anyOnline);
+
+        // Healthy is silent: an encrypted room shows only sync or vault work
+        // in progress.
+        if (stage != ConnectionStage.encrypted) {
+          return ConnectionProgress(key: ValueKey('conn-$serverId'), stage: stage);
+        }
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+                child:
+                    _SyncIndicator(serverId: serverId, channelId: channelId)),
+            _VaultHealthIndicator(serverId: serverId),
+          ],
+        );
+      },
+      // Without the member list only our own link is known: "Only you" would
+      // be a guess about everyone else.
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Sync status, shown once encryption is established.
+class _SyncIndicator extends ConsumerStatefulWidget {
+  final String serverId;
+  final String channelId;
+
+  const _SyncIndicator({required this.serverId, required this.channelId});
+
+  @override
+  ConsumerState<_SyncIndicator> createState() => _SyncIndicatorState();
+}
+
+class _SyncIndicatorState extends ConsumerState<_SyncIndicator> {
+  DateTime? _lastRetry;
+
+  void _retry() {
+    final now = DateTime.now();
+    if (_lastRetry != null && now.difference(_lastRetry!).inSeconds < 3) {
+      return;
+    }
+    _lastRetry = now;
+    network_api.requestChannelSync(
+      serverId: widget.serverId,
+      channelId: widget.channelId,
+    ).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hollow = HollowTheme.of(context);
+    final syncStatus = ref.watch(serverSyncStatusProvider(widget.serverId));
+    final progress = ref.watch(syncProgressProvider)[widget.serverId];
+    final older = progress?.older[widget.channelId];
+
+    Widget line(Widget mark, String label, Color color) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            mark,
+            const SizedBox(width: HollowSpacing.xs),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: HollowTypography.caption.copyWith(
+                      color: color,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ],
+        );
+
+    if (older != null &&
+        syncStatus != ServerSyncStatus.failed &&
+        syncStatus != ServerSyncStatus.retrying) {
+      return OlderHistoryLine(progress: older);
+    }
+    switch (syncStatus) {
+      case ServerSyncStatus.syncing:
+        return line(
+          const HollowSpinner(),
+          progress != null && progress.totalCount > 0
+              ? 'Syncing ${progress.receivedCount} of ${progress.totalCount}'
+              : 'Syncing',
+          hollow.textSecondary,
+        );
+      case ServerSyncStatus.retrying:
+        return line(HollowSpinner(color: hollow.warning), 'Retrying sync',
+            hollow.warning);
+      case ServerSyncStatus.failed:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+                child: line(
+                    StatusDot(color: hollow.error), 'Sync failed', hollow.error)),
+            const SizedBox(width: HollowSpacing.xs),
+            HollowButton.ghost(
+              compact: true,
+              onPressed: _retry,
+              child: const Text('Retry'),
+            ),
+          ],
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+}
+
+/// Vault files moving between members, shown only while some are.
+class _VaultHealthIndicator extends ConsumerWidget {
+  final String serverId;
+  const _VaultHealthIndicator({required this.serverId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hollow = HollowTheme.of(context);
+
+    // Erasure coding only starts at 6 members.
+    final memberCount = ref.watch(serverMembersProvider(serverId))
+        .valueOrNull?.length ?? 0;
+    if (memberCount < 6) return const SizedBox.shrink();
+
+    final status = ref.watch(
+      vaultStatusProvider.select((s) => s[serverId]),
+    );
+
+    final activeUploads = status?.activeUploads.values
+        .where((u) => u.phase != 'complete' && u.phase != 'failed')
+        .length ?? 0;
+    final activeDownloads = status?.activeDownloads.values
+        .where((d) => d.phase != 'failed')
+        .length ?? 0;
+    final totalActive = activeUploads + activeDownloads;
+    if (totalActive == 0) return const SizedBox.shrink();
+
+    final tooltip = activeUploads > 0 && activeDownloads > 0
+        ? '$activeUploads uploading, $activeDownloads downloading'
+        : activeUploads > 0
+            ? '$activeUploads file${activeUploads > 1 ? 's' : ''} distributing'
+            : '$activeDownloads file${activeDownloads > 1 ? 's' : ''} downloading';
+
+    return HollowTooltip(
+      message: tooltip,
+      child: Padding(
+        padding: const EdgeInsets.only(left: HollowSpacing.sm),
+        child: Icon(LucideIcons.database, size: 14, color: hollow.textSecondary),
+      ),
+    );
+  }
+}

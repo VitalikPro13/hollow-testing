@@ -1,0 +1,22 @@
+# osv-scanner triage for the locks vendored with super_clipboard 0.9.1's native
+# halves (packages/super_native_extensions, packages/irondash_engine_context),
+# scanned by their own step in the "Supply Chain" job of .github/workflows/ci.yml
+# so these ids never mute our own locks (osv-scanner.toml).
+#
+# super_native_extensions' lock is newer than upstream's release, so every build
+# must compile the crate from it: a build machine without rustup would look for
+# upstream's precompiled binary, which does not exist for this lock. The crate's
+# input is the clipboard and drags of apps on the same device, never a peer's
+# bytes. A NEW advisory here still fails the job.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0429"
+reason = "glib 0.17 VariantStrIter unsoundness (Linux): the fix is glib 0.20, an API break for upstream's gtk 0.17 code; local clipboard input only."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0441"
+reason = "pin-utils unmaintained: a macro crate, no input."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0370"
+reason = "proc-macro-error unmaintained: build time only."
