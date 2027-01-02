@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIconFile</key>
+	<string></string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>$(PRODUCT_COPYRIGHT)</string>
+	<key>NSMainNibFile</key>
+	<string>MainMenu</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hollow needs your microphone for voice calls and voice messages.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Hollow needs your camera for video calls.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Hollow needs screen recording permission to share your screen in calls.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Hollow needs permission to capture system audio so it can include the sound of shared screens in calls.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Hollow uses your local network to discover and connect with peers.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_hollow._tcp</string>
+	</array>
+	<!-- ATS stays ON for anything leaving the machine. NSAllowsArbitraryLoads
+	     was a blanket cleartext exemption covering the whole public internet;
+	     nothing needed it. Relay/WS traffic is TLS and rides Rust and Dart
+	     sockets that bypass ATS anyway, so the only cleartext consumer is the
+	     loopback helper server, which NSAllowsLocalNetworking covers. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.anonlisten.hollow</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>hollow</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
