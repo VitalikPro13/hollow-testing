@@ -1,0 +1,19 @@
+{
+  "feed": "relay",
+  "version": "0.16.0",
+  "build": 0,
+  "issued": 1798796806,
+  "commit": "91d90475b0340bd97ae3a8bfb413e23fb2339ca3",
+  "artifacts": {
+    "linux-x86_64": {
+      "url": "https://anonlisten.com/hollow/releases/hollow-relay-0.16.0-linux-x86_64.tar.gz",
+      "sha256": "021953fc477d37e8d27d02a601465f4ca868198531b54eb4a6de4727aad272c4",
+      "size": 9030019
+    },
+    "linux-aarch64": {
+      "url": "https://anonlisten.com/hollow/releases/hollow-relay-0.16.0-linux-aarch64.tar.gz",
+      "sha256": "bb0a067c56dd24ff1625a8fba3010f82ee576186157124b0feb49d93a5b5ad71",
+      "size": 7567239
+    }
+  }
+}
