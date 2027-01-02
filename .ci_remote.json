@@ -1,0 +1,8 @@
+{
+  "rust": 1,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(/sn_f0a_clear_downloads/)",
+  "files": "",
+  "crate": "hollow_core"
+}
