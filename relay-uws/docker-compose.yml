@@ -1,0 +1,242 @@
+services:
+  # Gets the certificate once and exits. The relay waits for it to succeed, so
+  # a failed issuance stops the stack where you can see it.
+  certbot-init:
+    image: certbot/certbot:v5.8.0
+    # Host networking, so port 80 is bound only for the seconds an http-01
+    # challenge takes and is free the rest of the time.
+    network_mode: host
+    restart: "no"
+    entrypoint: /hooks/issue.sh
+    env_file: .env
+    volumes:
+      - certs:/etc/letsencrypt
+      - ./deploy/certbot:/hooks:ro
+      # Compose cannot mount a path conditionally, so this falls back to a
+      # directory that always exists. The scripts read it only when
+      # OWN_CERT_DIR is set.
+      - ${OWN_CERT_DIR:-./deploy/certbot}:/own-certs:ro
+    logging:
+      driver: journald
+      options:
+        tag: hollow-certbot
+    mem_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    memswap_limit: ${HOLLOW_MEM_LIMIT:-64g}
+
+  certbot-renew:
+    image: certbot/certbot:v5.8.0
+    network_mode: host
+    restart: unless-stopped
+    entrypoint: /hooks/renew-loop.sh
+    env_file: .env
+    depends_on:
+      certbot-init:
+        condition: service_completed_successfully
+    volumes:
+      - certs:/etc/letsencrypt
+      - ./deploy/certbot:/hooks:ro
+      - ${OWN_CERT_DIR:-./deploy/certbot}:/own-certs:ro
+    logging:
+      driver: journald
+      options:
+        tag: hollow-certbot
+    mem_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    memswap_limit: ${HOLLOW_MEM_LIMIT:-64g}
+
+  # Keeps a DuckDNS name pointing at this machine. Exits straight away for any
+  # other kind of address.
+  duckdns:
+    image: certbot/certbot:v5.8.0
+    restart: on-failure
+    entrypoint: /hooks/duckdns-updater.sh
+    env_file: .env
+    volumes:
+      - ./deploy/certbot:/hooks:ro
+      # Where DuckDNS saw the update come from, for the setup's address follower:
+      # the host's RAM when .env sets DUCKDNS_SEEN_DIR, else an unused volume.
+      - ${DUCKDNS_SEEN_DIR:-duckdns-seen}:/run/hollow-duckdns
+    logging:
+      driver: journald
+      options:
+        tag: hollow-duckdns
+    mem_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    memswap_limit: ${HOLLOW_MEM_LIMIT:-64g}
+
+  relay:
+    build: .
+    depends_on:
+      certbot-init:
+        condition: service_completed_successfully
+    ports:
+      - "443:443"
+    environment:
+      - TURN_SECRET=${TURN_SECRET:-}
+      - HOLLOW_CONN_RATE_EXEMPT=${HOLLOW_CONN_RATE_EXEMPT:-}
+      - PUBLIC_STATS=${PUBLIC_STATS:-on}
+      - HOLLOW_CAKE=${HOLLOW_CAKE:-}
+      - HOLLOW_CAKE_MBIT=${HOLLOW_CAKE_MBIT:-}
+      - HOLLOW_SEND_BUDGET_BYTES=${HOLLOW_SEND_BUDGET_BYTES:-}
+      # Connection limits and the breaker's mode (SELF_HOSTING.md "Connection limits"); empty = default.
+      - CONN_LIMIT_IPV4=${CONN_LIMIT_IPV4:-}
+      - CONN_LIMIT_IPV6=${CONN_LIMIT_IPV6:-}
+      - CONN_RATE_IPV4=${CONN_RATE_IPV4:-}
+      - CONN_RATE_IPV6=${CONN_RATE_IPV6:-}
+      - LOGIN_WINDOW_PER_BLOCK=${LOGIN_WINDOW_PER_BLOCK:-}
+      - LOGIN_WINDOW_TOTAL=${LOGIN_WINDOW_TOTAL:-}
+      - CONNECTED_LIMIT=${CONNECTED_LIMIT:-}
+      - BREAKER_MODE=${BREAKER_MODE:-}
+      - OLD_CLIENTS=${OLD_CLIENTS:-}
+      - CLIENT_FLOOR=${CLIENT_FLOOR:-}
+    command:
+      - --port
+      - "443"
+      - --domain
+      - ${RELAY_HOST}
+      - --keys-file
+      - /keys/keys.json
+      # The operator denylist (SELF_HOSTING.md, "Blocking a server, an identity or an
+      # address"), in the same read-only mount; re-read within seconds of an edit.
+      - --denylist-file
+      - /keys/denylist.json
+      - --reports-file
+      - /data/reports.json
+      - --cert-file
+      - /certs/fullchain.pem
+      - --key-file
+      - /certs/privkey.pem
+      - --session-grace-secs
+      - ${SESSION_GRACE_SECS:-120}
+      # Empty unless the forwarder profile runs: install.sh fills in its id.
+      - --forwarder-peer-id
+      - ${FORWARDER_PEER_ID:-}
+    volumes:
+      - certs:/certs:ro
+      - ./keys:/keys:ro
+      - data:/data
+    # The relay writes only its report count, in the data volume. It needs no
+    # capability: 443 is opened to unprivileged accounts inside this container's
+    # own network namespace, and nowhere else.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=443
+    ulimits:
+      core: 0
+    # The json-file default would keep container logs on the disk under
+    # /var/lib/docker. The journal lives in RAM, and the hollow- tag is what
+    # harden-host.sh's rsyslog rule keeps out of /var/log.
+    logging:
+      driver: journald
+      options:
+        tag: hollow-relay
+    # A swap limit equal to the memory limit means no swap at all, and the
+    # memory limit is only that: HOLLOW_MEM_LIMIT is this machine's memory.
+    mem_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    memswap_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    healthcheck:
+      test: ["CMD", "curl", "-fsk", "https://127.0.0.1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  # Sends UnifiedPush wake-ups for phones that chose a distributor such as
+  # ntfy. It shares the relay's network namespace because the relay reaches it
+  # on 127.0.0.1, and it needs no Firebase or Apple credentials.
+  push:
+    build: ../push-sidecar
+    network_mode: service:relay
+    depends_on:
+      - relay
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: journald
+      options:
+        tag: hollow-push
+    mem_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    memswap_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    restart: unless-stopped
+
+  coturn:
+    image: coturn/coturn:4.18
+    profiles: [turn]
+    network_mode: host
+    restart: unless-stopped
+    # Without the certificate it cannot serve turns: on 5349.
+    depends_on:
+      certbot-init:
+        condition: service_completed_successfully
+    entrypoint: /hooks/coturn-start.sh
+    env_file: .env
+    # TURN_UID in deploy/certbot/lib.sh: a uid no account on the host has, since
+    # the TURN port lock holds every process running as it. certbot copies the
+    # certificate into turn/ for this uid alone.
+    user: "65999:65999"
+    # Nothing here may restart coturn on a renewal, so its start script looks
+    # at its pair this often and has it reload a new one.
+    environment:
+      - CERT_DIR=/certs/turn
+      - CERT_WATCH_SECS=30
+    # /tmp holds the file the start script puts the TURN secret in.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    # The image marks turnserver with this file capability, and the kernel
+    # refuses to start a program whose marked capability is missing from the
+    # bounding set. no-new-privileges still keeps it from being granted: every
+    # port coturn opens is above 1024.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - certs:/certs:ro
+      - ./deploy/coturn:/hooks:ro
+    logging:
+      driver: journald
+      options:
+        tag: hollow-coturn
+    mem_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    memswap_limit: ${HOLLOW_MEM_LIMIT:-64g}
+
+  # Carries screen shares to many viewers at once (COMPOSE_PROFILES=forwarder).
+  # It sees only encrypted media and holds no keys. Its id goes into
+  # FORWARDER_PEER_ID, which install.sh reads with --print-peer-id.
+  forwarder:
+    build:
+      context: ..
+      dockerfile: relay-uws/Dockerfile.forwarder
+    profiles: [forwarder]
+    # Host networking: viewers reach it on this machine's address, one UDP
+    # port per viewer from 40000 to 40199.
+    network_mode: host
+    restart: unless-stopped
+    # Only what it needs, so the TURN secret and the DuckDNS token in .env
+    # never enter this container.
+    environment:
+      - RELAY_HOST=${RELAY_HOST}
+      - PUBLIC_IP=${PUBLIC_IP:-}
+      - HOLLOW_FWD_LICENSE_KEY=${FWD_LICENSE_KEY:-}
+    volumes:
+      - fwd-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ulimits:
+      core: 0
+    logging:
+      driver: journald
+      options:
+        tag: hollow-forwarder
+    mem_limit: ${HOLLOW_MEM_LIMIT:-64g}
+    memswap_limit: ${HOLLOW_MEM_LIMIT:-64g}
+
+volumes:
+  certs:
+  data:
+  fwd-data:
+  duckdns-seen:
