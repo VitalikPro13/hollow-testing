@@ -1,0 +1,8 @@
+{
+  "rust": 8,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(/sn_f0a|s7_|every_upgrade_ends|an_upgrade_does_not|removal_wire|op_sync|join_hold|staged_database|node_offer|ice_privacy|blocklist|blob_send|blob_place|large_send|media_budget|olm_lane|frame_budget|store_open|server_deleted_reaches|crdt_store|scan|source|guard/)",
+  "files": "",
+  "crate": "hollow_core"
+}
