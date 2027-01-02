@@ -1,0 +1,256 @@
+import 'dart:ui' show Color, Rect, Shader;
+
+import 'package:flutter/foundation.dart'
+    show immutable, listEquals, visibleForTesting;
+import 'package:flutter/painting.dart' show HSLColor, LinearGradient; // design-ignore: the gradient a person chose for their name, content not decoration
+
+import '../theme/contrast.dart';
+import '../theme/hollow_theme.dart';
+
+final _avatarColorCache = <String, Color>{};
+final _nameColorCache = <String, Color>{};
+
+/// Most entries a cache keyed on a theme's colours holds. Every step of a
+/// colour drag is a theme of its own, so without a cap one drag fills them for
+/// good.
+@visibleForTesting
+const int kThemedCacheCap = 4096;
+
+@visibleForTesting
+List<int> themedCacheSizes() =>
+    [_nameColorCache.length, _hashedPaintCache.length, _chosenCache.length];
+
+V _remember<V>(Map<String, V> cache, String key, V value) {
+  if (cache.length >= kThemedCacheCap) cache.clear();
+  return cache[key] = value;
+}
+
+/// The surfaces a readable colour was worked out against, as a cache key.
+String _surfaceKey(HollowTheme hollow) =>
+    [for (final s in _surfaces(hollow)) s.toARGB32()].join('|');
+
+Color colorFromId(String id) {
+  return _avatarColorCache[id] ??= _compute(id, 0.5, 0.45);
+}
+
+/// Hashed name colours skip hues this close to the accent. A colour someone
+/// chose is drawn as chosen, near the accent or not (#168).
+const double kNameAccentBand = 35;
+
+/// A person's name colour, the same on every screen and every platform.
+///
+/// Pass the MASTER identity, or one person's devices get different colours.
+/// The hue skips [kNameAccentBand] on each side of the current accent; the
+/// tone clears 7:1 on every dark surface and 5:1 on every light one.
+Color nameColorFor(String identity, HollowTheme hollow) {
+  final accentHue = HSLColor.fromColor(hollow.accent).hue;
+  final dark = Contrast.relativeLuminance(hollow.background) < 0.5;
+  final key = '$identity|${hollow.accent.toARGB32()}|${_surfaceKey(hollow)}';
+  return _nameColorCache[key] ??
+      _remember(_nameColorCache, key,
+          _nameColor(identity, hollow, accentHue, dark));
+}
+
+/// How a person's name is painted: one colour, or a gradient across the name
+/// when it has two or three stops.
+@immutable
+class NamePaint {
+  /// The colours the person chose, as shown here. Never empty.
+  final List<Color> stops;
+
+  const NamePaint(this.stops);
+
+  /// The one colour for a surface that cannot draw a gradient (a speaking ring,
+  /// the stream overlay): the first stop.
+  Color get color => stops.first;
+
+  bool get isGradient => stops.length > 1;
+
+  /// Left to right across [bounds], the name's own box, stops evenly spaced.
+  Shader shader(Rect bounds) =>
+      LinearGradient(colors: stops) // design-ignore: the gradient a person chose for their name
+          .createShader(bounds);
+
+  @override
+  bool operator ==(Object other) =>
+      other is NamePaint && listEquals(other.stops, stops);
+
+  @override
+  int get hashCode => Object.hashAll(stops);
+}
+
+/// Most stops a chosen name colour holds.
+const int kMaxNameColorStops = 3;
+
+final _hexStop = RegExp(r'^[0-9a-f]{6}$');
+
+/// The stops of a person's own name colour field, or null when there is none.
+///
+/// Version 1 is `1:` and one to three lowercase `rrggbb` stops; Rust's receive
+/// gate (`node::name_color`) stores nothing else but '', so a field this cannot
+/// read falls back to the hashed colour.
+List<Color>? nameColorStops(String field) {
+  if (!field.startsWith('1:')) return null;
+  final parts = field.substring(2).split(',');
+  if (parts.length > kMaxNameColorStops) return null;
+  final stops = <Color>[];
+  for (final part in parts) {
+    if (!_hexStop.hasMatch(part)) return null;
+    stops.add(Color(0xff000000 | int.parse(part, radix: 16))); // design-ignore: a colour a person chose, read from their profile
+  }
+  return stops;
+}
+
+/// The version 1 field for [stops] (one to three; alpha is dropped).
+String nameColorField(List<Color> stops) {
+  assert(stops.isNotEmpty && stops.length <= kMaxNameColorStops);
+  String hex(Color c) =>
+      (c.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0');
+  return '1:${stops.map(hex).join(',')}';
+}
+
+final _hashedPaintCache = <String, NamePaint>{};
+// Keyed on the raw field, so a cache hit never parses; null = not version 1.
+final _chosenCache = <String, NamePaint?>{};
+
+/// THE helper for painting a person's name. [field] is their own chosen name
+/// colour (pass '' when custom colours are switched off, or for a surface that
+/// shows only hashed colours); without one this is [nameColorFor].
+///
+/// A chosen colour keeps its hue and saturation, and its lightness moves only
+/// until every stop clears [kChosenNameContrast] on [chosenNameSurfaces] (a
+/// selected row takes [namePaintOnSelected] on top). It never depends on the
+/// viewer's accent: everyone sees the colour the person picked (#168).
+NamePaint namePaintFor(String identity, HollowTheme hollow,
+    {String field = ''}) {
+  if (field.isNotEmpty) {
+    final chosen = _chosenPaint(hollow, field);
+    if (chosen != null) return chosen;
+  }
+  final key = '$identity|${hollow.accent.toARGB32()}|${_surfaceKey(hollow)}';
+  return _hashedPaintCache[key] ??
+      _remember(_hashedPaintCache, key,
+          NamePaint([nameColorFor(identity, hollow)]));
+}
+
+/// The chosen paint only, or null when [field] holds no colour: for surfaces
+/// that stay neutral unless the person picked one (member lists, the profile).
+NamePaint? chosenNamePaint(HollowTheme hollow, String field) =>
+    field.isEmpty ? null : _chosenPaint(hollow, field);
+
+NamePaint? _chosenPaint(HollowTheme hollow, String field) {
+  // Keyed on the surfaces the floor reads, never the accent.
+  final key = '$field|${hollow.background.toARGB32()}|'
+      '${hollow.surface.toARGB32()}|${hollow.elevated.toARGB32()}';
+  if (_chosenCache.containsKey(key)) return _chosenCache[key];
+  final picked = nameColorStops(field);
+  return _remember(
+      _chosenCache,
+      key,
+      picked == null
+          ? null
+          : NamePaint(
+              [for (final stop in picked) _readableChosen(stop, hollow)]));
+}
+
+/// The contrast a chosen name colour clears on [chosenNameSurfaces], selected
+/// fills included. A pick that clears it is drawn exactly as picked, in both
+/// themes and on the speaking ring and share border (#140).
+///
+/// A deliberate product choice BELOW WCAG AA for small text (1.4.3 asks 4.5:1
+/// of a 14 or 16 px name): the person picked the colour and wants it shown
+/// true, and 4.5 moved even the editor's own red on both themes. 3:1 still
+/// lifts the picks that would vanish (pure blue or black on dark, yellow on
+/// light). The ring and share border are non-text indicators, where 3:1 is
+/// what WCAG 1.4.11 asks. Hashed colours sit far higher: nobody chose them.
+const double kChosenNameContrast = 3.0;
+
+/// The surfaces a name sits on and a chosen colour is judged against: chrome,
+/// the canvas and raised cards. Menus and hovered rows inside them (overlay,
+/// hover) are left out on purpose (Vitalik, Nov 22): judged there too, the
+/// reporter's #C92222 moved on dark, though no message row sits on them.
+List<Color> chosenNameSurfaces(HollowTheme hollow) =>
+    [hollow.surface, hollow.background, hollow.elevated];
+
+/// How the floor moved each stop of [field] for your own name on [hollow]:
+/// per picked stop, 1 lightened, -1 darkened, 0 drawn as picked; null when
+/// [field] holds no colour. Read off the paint the renderer draws, so the
+/// editor's note can never disagree with the name.
+List<int>? chosenNameShifts(HollowTheme hollow, String field) {
+  final picked = nameColorStops(field);
+  final drawn = chosenNamePaint(hollow, field)?.stops;
+  if (picked == null || drawn == null || drawn.length != picked.length) {
+    return null;
+  }
+  return [
+    for (var i = 0; i < picked.length; i++)
+      drawn[i] == picked[i]
+          ? 0
+          : (drawn[i].computeLuminance() > picked[i].computeLuminance()
+              ? 1
+              : -1),
+  ];
+}
+
+List<Color> _surfaces(HollowTheme hollow) => [
+      hollow.surface,
+      hollow.background,
+      hollow.elevated,
+      hollow.overlay,
+      hollow.hover,
+    ];
+
+/// A selected row or chip on each surface: the accent-muted fill laid over it.
+List<Color> selectedNameSurfaces(HollowTheme hollow) => [
+      for (final s in _surfaces(hollow)) Color.alphaBlend(hollow.accentMuted, s)
+    ];
+
+final _selectedCache = <(NamePaint, int, String), NamePaint>{};
+
+/// [paint] for a name on a selected row or chip, lifted until it clears
+/// [kChosenNameContrast] on [selectedNameSurfaces] too. Only there: a red
+/// clearing a teal-tinted fill turns pink, and everywhere else it stays red.
+NamePaint namePaintOnSelected(NamePaint paint, HollowTheme hollow) {
+  final key = (paint, hollow.accentMuted.toARGB32(), _surfaceKey(hollow));
+  final hit = _selectedCache[key];
+  if (hit != null) return hit;
+  final fills = selectedNameSurfaces(hollow);
+  Color lift(Color c) => Contrast.ensureContrastOnAll(c, fills,
+      targetRatio: kChosenNameContrast);
+  final lifted = NamePaint([for (final c in paint.stops) lift(c)]);
+  if (_selectedCache.length >= 256) _selectedCache.clear();
+  return _selectedCache[key] = lifted;
+}
+
+Color _readable(Color c, HollowTheme hollow, bool dark) =>
+    Contrast.ensureContrastOnAll(c, _surfaces(hollow),
+        targetRatio: dark ? 7.0 : 5.0);
+
+Color _readableChosen(Color c, HollowTheme hollow) =>
+    Contrast.ensureContrastOnAll(c, chosenNameSurfaces(hollow),
+        targetRatio: kChosenNameContrast);
+
+Color _nameColor(
+    String identity, HollowTheme hollow, double accentHue, bool dark) {
+  const arc = 360 - 2 * kNameAccentBand;
+  final offset = stableHash(identity) % 1000 / 1000 * arc;
+  final hue = (accentHue + kNameAccentBand + offset) % 360;
+  return _readable(HSLColor.fromAHSL(1.0, hue, 0.7, 0.5).toColor(), hollow, dark);
+}
+
+/// FNV-1a over the UTF-16 code units: unlike [String.hashCode] it is the same
+/// on every platform and every release.
+int stableHash(String s) {
+  var h = 0x811c9dc5;
+  for (final unit in s.codeUnits) {
+    h ^= unit;
+    // The prime is 2^24 + 0x193, split so no product passes 2^53 on the web.
+    h = (((h & 0xff) << 24) + h * 0x193) & 0xffffffff;
+  }
+  return h;
+}
+
+Color _compute(String id, double saturation, double lightness) {
+  final hue = (stableHash(id) % 360).toDouble();
+  return HSLColor.fromAHSL(1.0, hue, saturation, lightness).toColor();
+}
