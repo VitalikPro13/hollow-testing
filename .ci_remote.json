@@ -1,0 +1,8 @@
+{
+  "rust": 8,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "all()",
+  "files": "",
+  "crate": "hollow_blobd"
+}
