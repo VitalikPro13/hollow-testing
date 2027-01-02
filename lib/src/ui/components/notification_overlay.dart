@@ -1,0 +1,365 @@
+﻿import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hollow/src/core/providers/channel_navigation.dart';
+import 'package:hollow/src/core/providers/app_lock_provider.dart';
+import 'package:hollow/src/core/providers/channel_provider.dart';
+import 'package:hollow/src/core/providers/selected_peer_provider.dart';
+import 'package:hollow/src/core/providers/server_provider.dart';
+import 'package:hollow/src/core/providers/shell_tab.dart';
+import 'package:hollow/src/core/providers/system_notification_provider.dart';
+import 'package:hollow/src/core/providers/unread_provider.dart';
+import 'package:hollow/src/ui/animations/hollow_curves.dart';
+import 'package:hollow/src/theme/hollow_shadows.dart';
+import 'package:hollow/src/theme/hollow_spacing.dart';
+import 'package:hollow/src/theme/hollow_theme.dart';
+import 'package:hollow/src/theme/hollow_typography.dart';
+import 'package:hollow/src/ui/chat/emote_image.dart';
+import 'package:hollow/src/ui/components/hollow_avatar.dart';
+import 'package:hollow/src/ui/components/hollow_pressable.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+/// Overlay that shows notification cards in the bottom-right corner: up to 3
+/// stacked, each holding up to 5 accumulated messages. They auto-dismiss after
+/// 5 seconds, hover pauses that, and a click opens the conversation.
+class NotificationOverlay extends ConsumerWidget {
+  const NotificationOverlay({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Nothing a message says may reach the lock cover.
+    if (ref.watch(appLockedProvider)) return const SizedBox.shrink();
+
+    final cards = ref.watch(systemNotificationProvider);
+
+    // Opening a conversation retires its pending card. Channel selection is
+    // written as part of the atomic server-switch batch, so read the settled
+    // pair post-frame rather than the mid-batch listener value.
+    ref.listen<String?>(selectedPeerProvider, (_, peerId) {
+      if (peerId == null) return;
+      // Selection can be written during a build frame, and dismissing writes
+      // provider state, which is not allowed while the tree is building.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        ref.read(systemNotificationProvider.notifier).dismissDm(peerId);
+      });
+    });
+    ref.listen<String?>(selectedChannelProvider, (_, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final serverId = ref.read(selectedServerProvider);
+        final channelId = ref.read(selectedChannelProvider);
+        if (serverId != null && channelId != null) {
+          ref
+              .read(systemNotificationProvider.notifier)
+              .dismissChannel(serverId, channelId);
+        }
+      });
+    });
+
+    if (cards.isEmpty) return const SizedBox.shrink();
+
+    // Newest at the bottom, stacked upward.
+    const cardHeight = 100.0;
+    const gap = HollowSpacing.xxs;
+
+    return Stack(
+      children: [
+        for (int i = 0; i < cards.length; i++)
+          AnimatedPositioned(
+            key: ValueKey(cards[i].sourceKey),
+            duration: HollowDurations.normal,
+            curve: Curves.easeOutCubic,
+            right: HollowSpacing.lg,
+            bottom: HollowSpacing.lg +
+                (cards.length - 1 - i) * (cardHeight + gap),
+            child: _NotificationCardWidget(
+              key: ValueKey('card-${cards[i].sourceKey}'),
+              card: cards[i],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A single notification card with auto-dismiss.
+class _NotificationCardWidget extends ConsumerStatefulWidget {
+  final NotificationCard card;
+
+  const _NotificationCardWidget({
+    super.key,
+    required this.card,
+  });
+
+  @override
+  ConsumerState<_NotificationCardWidget> createState() =>
+      _NotificationCardWidgetState();
+}
+
+class _NotificationCardWidgetState
+    extends ConsumerState<_NotificationCardWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  Timer? _dismissTimer;
+  bool _hovering = false;
+
+  static const _autoDismissDuration = Duration(seconds: 5);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: HollowDurations.normal,
+      reverseDuration: HollowDurations.fast,
+    );
+    _opacity = CurvedAnimation(
+      parent: _controller,
+      curve: HollowCurves.enter,
+      reverseCurve: HollowCurves.exit,
+    );
+    _controller.forward();
+    _startDismissTimer();
+  }
+
+  @override
+  void didUpdateWidget(_NotificationCardWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.card.messages.length != oldWidget.card.messages.length) {
+      _restartDismissTimer();
+    }
+  }
+
+  void _startDismissTimer() {
+    _dismissTimer?.cancel();
+    _dismissTimer = Timer(_autoDismissDuration, _dismiss);
+  }
+
+  void _restartDismissTimer() {
+    if (!_hovering) _startDismissTimer();
+  }
+
+  void _dismiss() {
+    if (!mounted) return;
+    _controller.reverse().then((_) {
+      if (mounted) {
+        ref
+            .read(systemNotificationProvider.notifier)
+            .dismissCard(widget.card.sourceKey);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _dismissTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onTap() async {
+    final card = widget.card;
+
+    if (card.isDm && card.peerId != null) {
+      setShellTab(ref.read, null);
+      ref.read(selectedPeerProvider.notifier).state = card.peerId;
+      ref.read(selectedServerProvider.notifier).state = null;
+      ref.read(channelListProvider.notifier).clear();
+      ref.read(selectedChannelProvider.notifier).state = null;
+      ref.read(serverSettingsOpenProvider.notifier).state = false;
+      ref.read(unreadProvider.notifier).markDmSeen(card.peerId!, null);
+    } else if (card.serverId != null && card.channelId != null) {
+      await openServerChannel(ProviderScope.containerOf(context, listen: false),
+          card.serverId!, card.channelId!);
+      if (!mounted) return;
+    }
+
+    ref
+        .read(systemNotificationProvider.notifier)
+        .dismissCard(card.sourceKey);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hollow = HollowTheme.of(context);
+    final card = widget.card;
+
+    // A short step in from the screen edge, not the card's full width.
+    return AnimatedBuilder(
+      animation: _opacity,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(HollowMotion.rise * (1 - _opacity.value), 0),
+        child: child,
+      ),
+      child: FadeTransition(
+        opacity: _opacity,
+        child: MouseRegion(
+          onEnter: (_) {
+            _hovering = true;
+            _dismissTimer?.cancel();
+          },
+          onExit: (_) {
+            _hovering = false;
+            _startDismissTimer();
+          },
+          child: GestureDetector(
+            onTap: _onTap,
+            // A token from a chat the user does not have open may not have its
+            // bytes cached yet.
+            child: EmoteScope(
+              serverId: card.serverId,
+              peerHint: card.peerId,
+              child: Container(
+              width: 320,
+              constraints: const BoxConstraints(maxHeight: 260),
+              decoration: BoxDecoration(
+                color: hollow.overlay,
+                borderRadius: BorderRadius.circular(hollow.radiusMd),
+                border: Border.all(
+                  color: hollow.accent.withValues(alpha: 0.2),
+                ),
+                boxShadow: HollowShadows.float,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      HollowSpacing.md,
+                      HollowSpacing.sm + 2,
+                      HollowSpacing.sm,
+                      HollowSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        HollowAvatar(
+                          peerId: card.avatarId,
+                          size: 24,
+                        ),
+                        const SizedBox(width: HollowSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            card.title,
+                            style: HollowTypography.bodySmall.copyWith(
+                              color: hollow.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        HollowPressable(
+                          onTap: _dismiss,
+                          borderRadius:
+                              BorderRadius.circular(hollow.radiusMd),
+                          padding:
+                              const EdgeInsets.all(HollowSpacing.xxs),
+                          semanticLabel: 'Dismiss notification',
+                          child: Icon(
+                            LucideIcons.x,
+                            size: 14,
+                            color: hollow.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  Container(
+                    height: 1,
+                    color: hollow.border.withValues(alpha: 0.5),
+                  ),
+
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HollowSpacing.md,
+                        vertical: HollowSpacing.sm,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (int i = 0;
+                              i < card.messages.length;
+                              i++) ...[
+                            if (i > 0)
+                              const SizedBox(height: HollowSpacing.xxs),
+                            _MessageRow(
+                              message: card.messages[i],
+                              isDm: card.isDm,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Single message row in a notification card.
+class _MessageRow extends StatelessWidget {
+  final NotificationMessage message;
+  final bool isDm;
+
+  const _MessageRow({
+    required this.message,
+    required this.isDm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hollow = HollowTheme.of(context);
+    final textStyle = HollowTypography.bodySmall.copyWith(
+      color: hollow.textSecondary,
+    );
+
+    // A DM's header already names the sender; a channel needs it per row.
+    // Text.rich so emote tokens render as images, not the raw wire form.
+    if (isDm) {
+      return Text.rich(
+        TextSpan(
+          style: textStyle,
+          children: emotePreviewSpans(message.text, textStyle),
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${message.senderName}: ',
+          style: HollowTypography.bodySmall.copyWith(
+            color: hollow.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              style: textStyle,
+              children: emotePreviewSpans(message.text, textStyle),
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
