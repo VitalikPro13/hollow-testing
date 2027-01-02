@@ -1,0 +1,50 @@
+{
+  "_": [
+    "Two people of a 1:1 call change something at the same moment, 26 times: a microphone",
+    "against a camera both ways round (10 each), each against its like (2 each), and an ICE restart",
+    "against a microphone both ways round (1 each). Each end says",
+    "after how many ms the other's change reached it; `Two offers crossed` in the logs counts the",
+    "rounds whose offers really crossed.",
+    "",
+    "Needs FRESH Windows peers on one PC (one clock), the virtual sound cable and the OBS virtual",
+    "camera: no real microphone and no real camera is opened.",
+    "",
+    "run: FLEET_BACKEND=macos pwsh scripts/fleet.ps1 -Scenario call_glare -Peers a=windows:c,b=windows:d"
+  ],
+  "peers": ["a", "b"],
+  "steps": [
+    {"peer": "all", "op": "wait_for", "provider": "connection", "equals": "connected", "timeout_ms": 120000},
+    {"peer": "all", "op": "audio_device", "kind": "input", "name": "CABLE Output"},
+    {"peer": "all", "op": "audio_device", "kind": "output", "name": "CABLE Input"},
+    {"peer": "a", "op": "capture", "from": "provider", "key": "peerId", "as": "PEER_A"},
+    {"peer": "b", "op": "capture", "from": "provider", "key": "peerId", "as": "PEER_B"},
+    {"peer": "b", "op": "tap", "target": "semantics:Add friend", "index": 0},
+    {"peer": "b", "op": "tap", "target": "type:_FriendsManager > text:Add friend", "index": 0},
+    {"peer": "b", "op": "enter_text", "target": "hint:Paste an ID, or type a nickname", "value": "${PEER_A}"},
+    {"peer": "b", "op": "tap", "target": "text:Send request", "index": 0},
+    {"peer": "a", "op": "wait_for", "target": "text:Needs Attention", "timeout_ms": 60000},
+    {"peer": "a", "op": "tap", "target": "text:Accept", "index": 0},
+    {"peer": "b", "op": "wait_for", "target": "text:probe-a", "timeout_ms": 60000},
+    {"peer": "b", "op": "tap", "target": "type:_FriendsManager > semantics:Close", "index": 0},
+    {"peer": "b", "op": "wait_for", "gone": "type:_FriendsManager", "timeout_ms": 10000},
+    {"peer": "b", "op": "tap", "target": "semantics:probe-a"},
+    {"peer": "b", "op": "wait", "ms": 1500},
+    {"peer": "b", "op": "enter_text", "target": "field", "value": "route check ${RUN}"},
+    {"peer": "b", "op": "key", "value": "enter"},
+    {"peer": "a", "op": "wait_for", "target": "semantics:probe-b", "timeout_ms": 60000},
+    {"peer": "a", "op": "tap", "target": "semantics:probe-b"},
+    {"peer": "a", "op": "wait_for", "target": "text:route check ${RUN}", "timeout_ms": 60000},
+    {"peer": "a", "op": "tap", "target": "semantics:Start voice call", "index": 0},
+    {"peer": "b", "op": "wait_for", "target": "text:Accept", "timeout_ms": 30000},
+    {"peer": "b", "op": "tap", "target": "text:Accept", "index": 0},
+    {"peer": "all", "op": "wait_for", "provider": "callStatus", "equals": "active", "timeout_ms": 30000},
+    {"peer": "all", "op": "wait", "ms": 3000},
+    {"peer": "a", "op": "glare_start", "role": "a", "rounds": 26, "mic_lag_ms": [0, 30, 60, 90]},
+    {"peer": "b", "op": "glare_start", "role": "b", "rounds": 26, "mic_lag_ms": [0, 30, 60, 90]},
+    {"peer": "a", "op": "glare_report", "soft": true},
+    {"peer": "b", "op": "glare_report", "soft": true}
+  ],
+  "cleanup": [
+    {"peer": "a", "op": "tap", "target": "semantics:Leave the call", "index": 0, "soft": true}
+  ]
+}
