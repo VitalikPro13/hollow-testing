@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 11,
+  "filter": "test(sec249_the_app_still_reads_its_ring_copies_after_a_channel_wake)",
+  "files": "",
+  "crate": "hollow_core"
+}
