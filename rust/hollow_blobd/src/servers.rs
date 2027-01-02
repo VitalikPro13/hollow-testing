@@ -1,0 +1,335 @@
+//! Scopes of servers on the box: who asks about rights ([`ServerAuthority`]) and the routes
+//! under `/s/<h>`, with the mark of a deleted post. What is stored where is the store's
+//! business, and every body, answer and refusal is `pool_wire.rs`'s.
+//!
+//! A program without an authority serves no servers: each route, each upload with a place and
+//! each read with one goes through [`servers`] first.
+
+// Handlers answer refusals as finished responses; boxing them buys nothing here.
+#![allow(clippy::result_large_err)]
+
+use std::sync::atomic::Ordering;
+
+use axum::body::Body;
+use axum::extract::{Path, Request, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::response::Response;
+
+use crate::blobfmt::{self, BlobId};
+use crate::http::{
+    ADMIN_SLOT_WAIT, Authed, Ctx, Draw, Shared, admin_body, admin_length, authorize, authorize_as, authorize_member, body_slot,
+    content_length, db, no, raw_json, refused, store_err,
+};
+use crate::node::hbp_auth::{HbpRequest, lower_hex};
+use crate::node::pool_wire::{
+    Absent, BUSY_S, Freed, Have, HaveSaid, Held, Inside, MAX_HAVE_WIRE, MAX_SCOPE_WIRE, Pass2, PassNo, Place, PutScope, Refused, ScopeMade,
+    ScopeMark, ScopeState, marked_answer, read_challenge, scope_hex, scope_of_hex, who,
+};
+use crate::reads::absent;
+use crate::store::{At, ScopeRow, StoreErr, Took};
+use crate::{Node, envelope};
+
+/// Who may do what in the scopes of servers. The box asks it at every request and, for an
+/// upload, once more before it commits; it remembers no answer.
+///
+/// Track N builds the real one. It keeps what it is shown (`links`, `orders`, `marks` in the
+/// index) and may widen this trait as it needs.
+pub(crate) trait ServerAuthority: Send + Sync {
+    /// Whether the request's pass lets its device write into `scope` now: the pass's shape and
+    /// signatures, the lock it names, its times, `min` and every void (D 2.2).
+    fn judge(&self, scope: &str, node_key: &[u8; 32], req: &HbpRequest<'_>, now_s: i64) -> Result<Pass2, PassNo>;
+    /// Every check of the chain and the roster the box's owner brought; changes nothing.
+    fn admit(&self, scope: &str, put: &PutScope, now_s: i64) -> Result<(), Refused>;
+    /// Takes what [`ServerAuthority::admit`] let through, once the scope has its space.
+    fn install(&self, scope: &str, put: &PutScope);
+    /// The scope is off the box.
+    fn forget(&self, scope: &str);
+    /// What the box holds of the server's lock and orders (`Hbp-Scope`).
+    fn mark(&self, scope: &str, now_s: i64) -> Option<ScopeMark>;
+}
+
+/// The one gate of everything about servers: without an authority nothing passes.
+pub(crate) fn servers(node: &Node) -> Result<&dyn ServerAuthority, Response> {
+    node.servers.as_deref().ok_or_else(|| no(NOT_BUILT))
+}
+
+/// Of a route this program does not have yet.
+const NOT_BUILT: Refused = Refused::Other(501);
+
+/// A scope's key in the store: the 32 bytes its name stands for.
+pub(crate) fn scope_key(scope: &str) -> Option<[u8; 32]> {
+    lower_hex(scope_hex(scope)?)
+}
+
+/// The box's own file limit holds for everybody; this is the scope's beside it.
+pub(crate) fn fits_scope(max_file: u64, ct_len: u64) -> bool {
+    max_file == 0 || blobfmt::plain_len(ct_len).is_some_and(|p| p <= max_file)
+}
+
+/// The name of a route's scope, where this box serves servers at all.
+fn route(node: &Node, h: &str) -> Result<(String, [u8; 32]), Response> {
+    servers(node)?;
+    let scope = scope_of_hex(h).ok_or_else(|| no(Refused::Absent(Absent::NotFound)))?;
+    let key = scope_key(&scope).ok_or_else(|| no(Refused::Absent(Absent::NotFound)))?;
+    Ok((scope, key))
+}
+
+/// `/lock`, `/orders`, and `have` for orders: with the real authority.
+pub(crate) async fn not_built() -> Response {
+    no(NOT_BUILT)
+}
+
+fn no_body(headers: &HeaderMap) -> Result<(), Response> {
+    match content_length(headers)? {
+        None | Some(0) => Ok(()),
+        Some(_) => Err(no(Refused::BadBody)),
+    }
+}
+
+/// Reads a JSON body whose hash the request's signature binds. The caller holds a slot.
+async fn bound_body(node: &Shared, who: &Authed, body: Body, cl: u64) -> Result<Vec<u8>, Response> {
+    let (raw, hash) = admin_body(body, cl).await.map_err(|r| refused(node, r))?;
+    if who.bound == Some(hash) { Ok(raw) } else { Err(refused(node, no(Refused::BodyHash))) }
+}
+
+/// `PUT /s/<h>`, by a device of the box's owner: gives a server space, other limits, or a
+/// chain that replaces the held one. Only free space is given, and nothing is evicted for it.
+pub(crate) async fn put_scope(State(node): State<Shared>, Path(h): Path<String>, ctx: Ctx, req: Request) -> Response {
+    match put_scope_as(&node, &h, &ctx, req).await {
+        Ok(r) | Err(r) => r,
+    }
+}
+
+async fn put_scope_as(node: &Shared, h: &str, ctx: &Ctx, req: Request) -> Result<Response, Response> {
+    let (scope, key) = route(node, h)?;
+    if !ctx.query.is_empty() {
+        return Err(no(Refused::BadBody));
+    }
+    let (parts, body) = req.into_parts();
+    let cl = admin_length(&parts.headers, MAX_SCOPE_WIRE)?;
+    let who = authorize_as(node, ctx, &parts.headers, "PUT", cl, Draw::Files, true).await?;
+    ctx.about(&scope);
+    let raw = {
+        let _slot = body_slot(node, &who).await?;
+        bound_body(node, &who, body, cl).await?
+    };
+    let put = PutScope::parse(&scope, &raw).map_err(|e| refused(node, no(e.into())))?;
+    let now = (node.clock)();
+    servers(node)?.admit(&scope, &put, now as i64).map_err(|e| refused(node, no(e)))?;
+    let _turn = node.scope_turn.lock().await;
+    let row = ScopeRow {
+        server: put.server.clone(),
+        owner: put.owner.clone(),
+        roster: put.roster.text().to_string(),
+        bytes: put.bytes,
+        max_file: put.max_file,
+        keep_days: put.keep_days,
+        created: now,
+    };
+    // One of this name that is still on its way out goes first.
+    while db(node, move |s| s.close_step(&key)).await.map_err(|e| store_err(&e))? {}
+    let (created, new) = db(node, move |s| s.put_scope(&key, &row)).await.map_err(|e| refused(node, store_err(&e)))?;
+    while db(node, move |s| s.shrink_step(&key, now)).await.map_err(|e| store_err(&e))? {}
+    servers(node)?.install(&scope, &put);
+    node.forget_status();
+    let by = node.authority().roster().map(|r| r.master.clone());
+    let made = by.and_then(|by| ScopeMade::sign(&node.node_key, &put.server, &by, created as i64));
+    let made = made.ok_or_else(|| no(Refused::Other(500)))?;
+    Ok(raw_json(if new { StatusCode::CREATED } else { StatusCode::OK }, made.answer()))
+}
+
+/// `DELETE /s/<h>`, by a device of the box's owner: the server's space and all it holds.
+pub(crate) async fn delete_scope(State(node): State<Shared>, Path(h): Path<String>, ctx: Ctx, headers: HeaderMap) -> Response {
+    match delete_scope_as(&node, &h, &ctx, &headers).await {
+        Ok(r) | Err(r) => r,
+    }
+}
+
+async fn delete_scope_as(node: &Shared, h: &str, ctx: &Ctx, headers: &HeaderMap) -> Result<Response, Response> {
+    let (scope, key) = route(node, h)?;
+    no_body(headers)?;
+    authorize(node, ctx, headers, "DELETE", 0).await?;
+    ctx.about(&scope);
+    let _turn = node.scope_turn.lock().await;
+    let took = db(node, move |s| s.close_scope(&key)).await.map_err(|e| store_err(&e))?;
+    let took = took.ok_or_else(|| no(Refused::Absent(Absent::NotFound)))?;
+    // Nobody finds it from here on; if this request ends early, the maintenance goes on with it.
+    servers(node)?.forget(&scope);
+    while db(node, move |s| s.close_step(&key)).await.map_err(|e| store_err(&e))? {}
+    node.sent.lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+    node.forget_status();
+    Ok(raw_json(StatusCode::OK, Freed { bytes: took.bytes, files: took.files }.answer()))
+}
+
+/// `POST /s/<h>/clear`, by a device of the box's owner: removes for good what authors deleted.
+pub(crate) async fn clear_scope(State(node): State<Shared>, Path(h): Path<String>, ctx: Ctx, headers: HeaderMap) -> Response {
+    match clear_scope_as(&node, &h, &ctx, &headers).await {
+        Ok(r) | Err(r) => r,
+    }
+}
+
+async fn clear_scope_as(node: &Shared, h: &str, ctx: &Ctx, headers: &HeaderMap) -> Result<Response, Response> {
+    let (scope, key) = route(node, h)?;
+    no_body(headers)?;
+    authorize(node, ctx, headers, "POST", 0).await?;
+    ctx.about(&scope);
+    let _turn = node.scope_turn.lock().await;
+    let now = (node.clock)();
+    let mut all = Took::default();
+    loop {
+        let step = db(node, move |s| if s.scope(&key)?.is_some() { s.clear_step(&key, now) } else { Err(StoreErr::NoScope) });
+        let took = step.await.map_err(|e| store_err(&e))?;
+        if took.files == 0 {
+            return Ok(raw_json(StatusCode::OK, Freed { bytes: all.bytes, files: all.files }.answer()));
+        }
+        all.files += took.files;
+        all.bytes += took.bytes;
+    }
+}
+
+/// `GET /s/<h>/state?c=`: open, signed over the asker's challenge; who shows a pass reads the
+/// numbers for members too, under the same signature.
+pub(crate) async fn state(State(node): State<Shared>, Path(h): Path<String>, ctx: Ctx, headers: HeaderMap) -> Response {
+    match state_as(&node, &h, &ctx, &headers).await {
+        Ok(r) | Err(r) => r,
+    }
+}
+
+async fn state_as(node: &Shared, h: &str, ctx: &Ctx, headers: &HeaderMap) -> Result<Response, Response> {
+    let (scope, key) = route(node, h)?;
+    let not_found = || no(Refused::Absent(Absent::NotFound));
+    let c = read_challenge(&ctx.query).ok_or_else(|| no(Refused::BadBody))?;
+    let member = headers.contains_key("hbp-pass");
+    if member {
+        authorize_member(node, ctx, headers, "GET", 0, &scope, false).await?;
+    }
+    let now = (node.clock)();
+    let sent = node.sent.lock().unwrap_or_else(|e| e.into_inner()).get(&key).map_or(0, |n| n.swap(0, Ordering::Relaxed));
+    let read = db(node, move |s| Ok::<_, StoreErr>(s.scope(&key)?.zip(s.scope_numbers(&key, sent, now)?))).await;
+    let (row, n) = read.map_err(|e| store_err(&e))?.ok_or_else(not_found)?;
+    let mark = servers(node)?.mark(&scope, now as i64).ok_or_else(not_found)?;
+    let master = node.authority().roster().map(|r| r.master.clone());
+    let owner = master.and_then(|m| who(&row.server, &m)).ok_or_else(not_found)?;
+    let state = ScopeState {
+        scope,
+        now: now as i64,
+        mark,
+        owner,
+        quota: n.bytes,
+        used: n.used,
+        deleted: n.deleted,
+        accepting: n.accepting,
+        inside: member.then_some(Inside { writers: n.writers, taken: n.taken, sent: n.sent }),
+    };
+    let (body, sig) = state.sign(&node.node_key, &c).ok_or_else(|| no(Refused::Other(500)))?;
+    let mut r = raw_json(StatusCode::OK, body);
+    if let Ok(v) = HeaderValue::from_str(&hex::encode(sig)) {
+        r.headers_mut().insert("hbp-sig", v);
+    }
+    Ok(r)
+}
+
+/// `POST /s/<h>/have`, with a pass: what became of the asker's files here.
+pub(crate) async fn have(State(node): State<Shared>, Path(h): Path<String>, ctx: Ctx, req: Request) -> Response {
+    match have_as(&node, &h, &ctx, req).await {
+        Ok(r) | Err(r) => r,
+    }
+}
+
+async fn have_as(node: &Shared, h: &str, ctx: &Ctx, req: Request) -> Result<Response, Response> {
+    let (scope, key) = route(node, h)?;
+    if !ctx.query.is_empty() {
+        return Err(no(Refused::BadBody));
+    }
+    let (parts, body) = req.into_parts();
+    let cl = admin_length(&parts.headers, MAX_HAVE_WIRE)?;
+    let who = authorize_member(node, ctx, &parts.headers, "POST", cl, &scope, true).await?;
+    let person = who.server.as_ref().map(|m| m.who).ok_or_else(|| no(Refused::BadPass))?;
+    let raw = {
+        let slot = tokio::time::timeout(ADMIN_SLOT_WAIT, node.member_slots.clone().acquire_owned()).await;
+        let Ok(Ok(_slot)) = slot else { return Err(refused(node, no(Refused::Busy { retry_s: BUSY_S }))) };
+        bound_body(node, &who, body, cl).await?
+    };
+    let blobs = match Have::parse(&raw).map_err(|e| refused(node, no(e.into())))? {
+        Have::Blobs(v) => v,
+        Have::Orders(_) => return Err(no(NOT_BUILT)),
+    };
+    let found = db(node, move |s| {
+        blobs.iter().map(|(id, slot)| s.at_place(&key, slot, &BlobId(*id), Some(&person))).collect::<Result<Vec<_>, _>>()
+    });
+    let found = found.await.map_err(|e| store_err(&e))?;
+    let said = found.into_iter().map(|at| match absent(node, at) {
+        None => Held::Here,
+        Some(Absent::Uploading { have, size }) => Held::Uploading { have, size },
+        Some(Absent::Gone(why)) => Held::Gone(why),
+        Some(Absent::NotFound) => Held::Unknown,
+    });
+    Ok(raw_json(StatusCode::OK, HaveSaid::Blobs(said.collect()).answer()))
+}
+
+/// `POST /b/<id>/mark?s=<h>&slot=`: the post of this place was deleted by its author, says the
+/// same person's pass, or a device of the box's owner, whose app has read the signed deletion.
+pub(crate) async fn mark_blob(State(node): State<Shared>, Path(name): Path<String>, ctx: Ctx, headers: HeaderMap) -> Response {
+    match mark_blob_as(&node, &name, &ctx, &headers).await {
+        Ok(r) | Err(r) => r,
+    }
+}
+
+async fn mark_blob_as(node: &Shared, name: &str, ctx: &Ctx, headers: &HeaderMap) -> Result<Response, Response> {
+    servers(node)?;
+    let not_found = || no(Refused::Absent(Absent::NotFound));
+    let id = BlobId::parse(name).ok_or_else(not_found)?;
+    let Place { scope, slot } = Place::read_query(&ctx.query).ok_or_else(|| no(Refused::BadBody))?;
+    let key = scope_key(&scope).ok_or_else(not_found)?;
+    no_body(headers)?;
+    let person = if pass_server(headers).is_some() {
+        let who = authorize_member(node, ctx, headers, "POST", 0, &scope, false).await?;
+        Some(who.server.as_ref().map(|m| m.who).ok_or_else(|| no(Refused::BadPass))?)
+    } else {
+        authorize(node, ctx, headers, "POST", 0).await?;
+        ctx.about(&scope);
+        None
+    };
+    let now = (node.clock)();
+    let at = db(node, move |s| {
+        if s.scope(&key)?.is_none() {
+            return Err(StoreErr::NoScope);
+        }
+        s.mark_deleted(&key, &slot, &id, person.as_ref(), now)
+    });
+    match at.await.map_err(|e| store_err(&e))? {
+        At::Deleted => Ok(raw_json(StatusCode::OK, marked_answer())),
+        // Somebody else's file, or one that still comes from somebody else: none of the asker's.
+        At::Here | At::Uploading { .. } | At::Nothing => Err(refused(node, not_found())),
+        gone => Err(no(Refused::Absent(absent(node, gone).unwrap_or(Absent::NotFound)))),
+    }
+}
+
+/// The server a request's pass is for, if it is one of version 2. Its class and everything else
+/// is judged later, by the authority.
+pub(crate) fn pass_server(headers: &HeaderMap) -> Option<String> {
+    let wire = envelope::single(headers, "hbp-pass").ok()??;
+    Pass2::parse(wire, crate::node::pool_wire::Class::Member).ok().map(|p| p.scope)
+}
+
+/// One pass of the store's own housekeeping, step by step so that readers get their turn.
+pub(crate) async fn tidy(node: &Shared) -> Result<(), StoreErr> {
+    let now = (node.clock)();
+    let sent: Vec<([u8; 32], u64)> = {
+        let mut m = node.sent.lock().unwrap_or_else(|e| e.into_inner());
+        // A reader still holds the counter of a scope it is being served from.
+        m.retain(|_, n| std::sync::Arc::strong_count(n) > 1 || n.load(Ordering::Relaxed) > 0);
+        m.iter().map(|(h, n)| (*h, n.swap(0, Ordering::Relaxed))).collect()
+    };
+    db(node, move |s| {
+        for (h, n) in sent {
+            if s.scope(&h)?.is_some() {
+                s.count_sent(&h, n, now)?;
+            }
+        }
+        Ok::<_, StoreErr>(())
+    })
+    .await?;
+    while db(node, move |s| s.tidy_step(now)).await? {}
+    Ok(())
+}
