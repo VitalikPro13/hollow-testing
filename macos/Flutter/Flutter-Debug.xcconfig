@@ -1,0 +1,6 @@
+#include "ephemeral/Flutter-Generated.xcconfig"
+// Debug is always ad-hoc and never includes LocalSigning.xcconfig: a debug engine
+// runs Dart from a file, and anything the team signs can be loaded into the release
+// (HOL-SEC-187). It also never opens a keychain-protected identity.
+HOLLOW_CODE_SIGN_IDENTITY = -
+HOLLOW_DEVELOPMENT_TEAM =
