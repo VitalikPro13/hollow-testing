@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 98,
+  "filter": "test(/sn_f0a4_orders_fill_a_message_by_bytes/)",
+  "files": "",
+  "crate": "hollow_core"
+}
