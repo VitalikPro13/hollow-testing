@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(harness_fixed_sleep_budget) or test(/color_date_|col_a_|sign_field|signed_field|profile/)",
+  "files": "",
+  "crate": "hollow_core"
+}
