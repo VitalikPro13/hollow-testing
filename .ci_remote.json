@@ -1,0 +1,8 @@
+{
+  "rust": 6,
+  "dart": 0,
+  "mutants": 17,
+  "filter": "test(/^it::pool::/) | test(=server_auth::so_many_links_are_held_and_the_first_of_them_stays)",
+  "files": "",
+  "crate": "hollow_blobd"
+}
