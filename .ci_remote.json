@@ -1,0 +1,8 @@
+{
+  "rust": 0,
+  "dart": 1,
+  "mutants": 0,
+  "filter": "",
+  "files": "test/call_glare_test.dart",
+  "crate": "hollow_core"
+}
