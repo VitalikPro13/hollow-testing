@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:hollow/src/rust/api/crdt.dart' as crdt_api;
+import 'package:hollow/src/theme/hollow_spacing.dart';
+import 'package:hollow/src/theme/hollow_theme.dart';
+import 'package:hollow/src/ui/components/hollow_avatar.dart';
+import 'package:hollow/src/ui/components/hollow_empty_state.dart';
+import 'package:hollow/src/ui/components/hollow_list_row.dart';
+import 'package:hollow/src/ui/components/hollow_text_field.dart';
+import 'package:hollow/src/core/peer_id_label.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+/// Searchable member list shared by every member picker. Search matches the
+/// display name, the server nickname AND the raw peer id, so a pasted id works,
+/// and each row carries the short id suffix so two members sharing a name stay
+/// distinguishable.
+///
+/// Pure UI: the caller owns the member set, the name lookup, the trailing
+/// widget and the tap behaviour. No FFI or provider access in here.
+class MemberSearchPicker extends StatefulWidget {
+  final List<crdt_api.MemberFfi> members;
+
+  /// Resolved display name; the nickname and profile precedence is the
+  /// caller's business, and desktop and mobile resolve differently.
+  final String Function(crdt_api.MemberFfi member) nameOf;
+
+  /// Trailing widget per row (check square, chevron, …).
+  final Widget Function(crdt_api.MemberFfi member) trailingOf;
+
+  /// Row tap; null disables every row.
+  final void Function(crdt_api.MemberFfi member)? onTapMember;
+
+  /// The list hugs short content and scrolls past this height.
+  final double maxListHeight;
+
+  const MemberSearchPicker({
+    super.key,
+    required this.members,
+    required this.nameOf,
+    required this.trailingOf,
+    required this.onTapMember,
+    this.maxListHeight = 220,
+  });
+
+  @override
+  State<MemberSearchPicker> createState() => _MemberSearchPickerState();
+}
+
+class _MemberSearchPickerState extends State<MemberSearchPicker> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool _matches(crdt_api.MemberFfi m) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return widget.nameOf(m).toLowerCase().contains(q) ||
+        m.nickname.toLowerCase().contains(q) ||
+        m.displayName.toLowerCase().contains(q) ||
+        m.peerId.toLowerCase().contains(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hollow = HollowTheme.of(context);
+    final filtered = widget.members.where(_matches).toList();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HollowTextField(
+          controller: _searchController,
+          hintText: 'Search members',
+          isDense: true,
+          prefixIcon:
+              Icon(LucideIcons.search, size: 16, color: hollow.textSecondary),
+          onChanged: (v) => setState(() => _query = v),
+        ),
+        const SizedBox(height: HollowSpacing.sm),
+        if (filtered.isEmpty)
+          const HollowEmptyState(title: 'No members match')
+        else
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: widget.maxListHeight),
+            // Widened by the rows' bleed so the list's clip leaves their hover
+            // whole while their content stays on the search field's edge.
+            child: HollowBleed(
+              horizontal: HollowListRow.insetOf(),
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: EdgeInsets.symmetric(
+                    horizontal: HollowListRow.insetOf()),
+                itemCount: filtered.length,
+                itemBuilder: (_, i) {
+                  final m = filtered[i];
+                  return HollowListRow(
+                    key: ValueKey(m.peerId),
+                    flush: true,
+                    onTap: widget.onTapMember == null
+                        ? null
+                        : () => widget.onTapMember!(m),
+                    leading: HollowAvatar(peerId: m.peerId, size: 28),
+                    title: widget.nameOf(m),
+                    subtitle: shortPeerLabel(m.peerId),
+                    trailing: widget.trailingOf(m),
+                  );
+                },
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
