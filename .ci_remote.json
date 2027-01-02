@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(/sn_f0a|s5_|s5rev_|s6_|s7_|s8_|s9_|s10_|e16|large_|placement|prune|clear|downloads|budget|guard|scan|source|w2c_|store_open|content_store|blob_|storage::/)",
+  "files": "",
+  "crate": "hollow_core"
+}
