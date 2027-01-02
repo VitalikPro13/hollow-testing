@@ -1,0 +1,25 @@
+{
+  "latest": "0.16.0",
+  "versions": [
+    {
+      "version": "0.16.0",
+      "date": "January 1, 2027",
+      "url_windows": "https://anonlisten.com/hollow/releases/hollow-0.16.0-win64.zip",
+      "url_windows_setup": "https://anonlisten.com/hollow/releases/hollow-0.16.0-win64-setup.exe",
+      "url_macos": "https://anonlisten.com/hollow/releases/hollow-0.16.0-macos.zip",
+      "url_macos_dmg": "https://anonlisten.com/hollow/releases/hollow-0.16.0.dmg",
+      "url_linux": "https://anonlisten.com/hollow/releases/hollow-0.16.0-linux-x86_64.flatpak",
+      "url_linux_targz": "https://anonlisten.com/hollow/releases/hollow-0.16.0-linux.tar.gz",
+      "url_android": "https://anonlisten.com/hollow/releases/hollow-0.16.0-android.apk",
+      "notes": "Storage Box, Camera Blur & AFK Rooms",
+      "sha256_windows": "0596ed8784942ca92873be4e8aaeaac30327729460e110b654a56370bc548787",
+      "sha256_macos": "7b20fb42d35b95712ca7ab4503a15340748f7993868b1d81f6c38c23bbe53e99",
+      "sha256_linux": "b9f26d96411c3354143444db9fcb4563928afb9e40cb576e8c5f8c0be88e0c66",
+      "sha256_linux_targz": "993f2ab776039905ecd5a462cdd55537d4e3b11849adaa14c25b2d42ea2193b0",
+      "size_windows": 90193132,
+      "size_macos": 153414423,
+      "size_linux": 62406040,
+      "size_linux_targz": 84815065
+    }
+  ]
+}
