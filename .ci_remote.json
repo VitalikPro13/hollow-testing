@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 172,
+  "filter": "test(/^node::pool_wire::/)",
+  "files": "",
+  "crate": "hollow_core"
+}
