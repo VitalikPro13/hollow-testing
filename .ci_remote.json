@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 24,
+  "filter": "test(/another_space_than_the_row_says|later_stay_is_not_given_back|rv3_box|waits_a_week|outlives_a_deletion/)",
+  "files": "",
+  "crate": "hollow_core"
+}
