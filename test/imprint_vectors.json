@@ -1,0 +1,270 @@
+{
+ "note": "The author's imprint (staff removal). Written by scripts/removal_vectors.py from DESIGN.md, read by node/removal_wire_tests.rs and test/removal_vectors_test.dart. Seeds are 32 equal bytes. Mention places count Unicode scalar values; `utf16` is the same span as Dart indexes a string.",
+ "server": "0123456789abcdef0123456789abcdef01234567",
+ "channel": "5f0e2a7c-1b3d-4e8f-9a6b-c4d2e1f0a9b8",
+ "author": {
+  "seed": "0101010101010101010101010101010101010101010101010101010101010101",
+  "id": "12D3KooWK99VoVxNE7XzyBwXEzW7xhK7Gpv85r9F3V3fyKSUKPH5"
+ },
+ "device": {
+  "seed": "0202020202020202020202020202020202020202020202020202020202020202",
+  "id": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq"
+ },
+ "vectors": [
+  {
+   "name": "an emoji before two mentions, a reply",
+   "post": {
+    "mid": "m10101010101010101010101019fc66e07883e195f3dc30e77e9fdcd40",
+    "ts": 1767000001000,
+    "edited_at": null,
+    "order_us": 1767000001000000,
+    "reply_to": "m1abababababababababababababababababababababababababababab",
+    "album": null,
+    "file_id": null,
+    "text": "🎈👨‍👩 hey @Alex Smith and @Mia, look"
+   },
+   "im": {
+    "tsalt": "/dxe175F4o6g6gPA+XtwXJQn1RDfOhZa7Jd5lGULS6c=",
+    "sig": "paDc9CTF1ELc/HXhivKv8JxPZanyGNOFqjplDfuX7p7qycqS7b6+pek/w9QrZK/Z+F/rMGeOkvVayZB0KtahDw==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "jjE02xEEv2w1L7tcISjv4DX9SKsDvZdz9ST1P5gdGF0HKoJl2BmfDSZzCfTuwYCOmKtxpBOgWvppBbMEUaWuCg==",
+    "at": [
+     {
+      "p": 9,
+      "n": 11,
+      "id": "12D3KooWK99VoVxNE7XzyBwXEzW7xhK7Gpv85r9F3V3fyKSUKPH5"
+     },
+     {
+      "p": 25,
+      "n": 4,
+      "id": "12D3KooWRndVhVZPCiQwHBBBdg769GyrPUW13zxwqQyf9r3ANaba"
+     }
+    ]
+   },
+   "hash": "1e5aa8ae2f56bd0c662f6f867d07618b121a6b87aa35b3a4e6f32bab9c35c9e4",
+   "text_value": "ffe60a5a89f493018541b203f65bf4867640c13cfd2c628175ea40fed225cc24",
+   "mention_value": "50a3852c8d72f2a159c24dffe772fd8805d458631c5cbb2e93441f4b57c1a32a",
+   "name_value": null,
+   "utf16": [
+    {
+     "start": 12,
+     "end": 23,
+     "word": "@Alex Smith"
+    },
+    {
+     "start": 28,
+     "end": 32,
+     "word": "@Mia"
+    }
+   ]
+  },
+  {
+   "name": "an edit of it",
+   "post": {
+    "mid": "m10101010101010101010101019fc66e07883e195f3dc30e77e9fdcd40",
+    "ts": 1767000001000,
+    "edited_at": 1767000061000,
+    "order_us": 1767000001000000,
+    "reply_to": "m1abababababababababababababababababababababababababababab",
+    "album": null,
+    "file_id": null,
+    "text": "hello"
+   },
+   "im": {
+    "tsalt": "44FJyMbyi4Y7arR4W84UXJ0dmRSnssl4HCARqSIenVA=",
+    "sig": "IhOg57ttVGF5Vjj6tA4/V+z6Q8BqwEPvBfkX5hTxj/jVx3H3QDoksjfO1gsHoOjR+HiP41qGtDjOGQqPxXYkCQ==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "zjxphK1kOdEF92y+mWH9XQrkv8IvkIlfh/PXwUxYkfRgeVM2hG5pF9SJTDln+aUAe8eJuloP/1y3qrdOGLgrAQ=="
+   },
+   "hash": "4c88e2326b55e6ac22834bab4b003d411bb4b0e7429d60ab33171f13b96f3479",
+   "text_value": "3302895c65a2b49b2bb3d88963895c5c59b5e2deb6e50dd5e262ccc009792364",
+   "mention_value": "1158f522858b53194354d6649121c75c47f08bd810c41b845eb8f51cf177f11f",
+   "name_value": null,
+   "utf16": []
+  },
+  {
+   "name": "for everybody",
+   "post": {
+    "mid": "m1020202020202020202020202f1502f18cd778bf4afb4f4499f560e69",
+    "ts": 1767000002000,
+    "edited_at": null,
+    "order_us": 1767000002000000,
+    "reply_to": null,
+    "album": null,
+    "file_id": null,
+    "text": "@everyone the server moves tonight"
+   },
+   "im": {
+    "tsalt": "2QuvGWG9KFLd0qNOW/5AFLlGuDDrx9IqmJr1cD2P7As=",
+    "sig": "96FdN1JQ31hRmTukJ4IW/B3nfiUuuvuXLkctwSqQHzrrsqSWrt9JDNsGpTwpCEp9jma3nlDvcUxCDWK0iyKxBg==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "LVXbxtfeFXvoAINljE4mdXLhioXpYBkhiu5GzdRL2O8zsWYPcPSyygaddkj+qI5yHvXWUrKMgQddTP8UqiFnCg==",
+    "all": true
+   },
+   "hash": "7d466c12aac8b83c89f02f7d905a34b36354ea3ce039a9e9e4374177970b30b7",
+   "text_value": "415e0e2fc989cb05cee814c47069b19c98d32711e72e907aa56ceca5cc5e2f42",
+   "mention_value": "d0e1a82afaae09d696c5bf5566cf59d1e7d41ee25a7d5ae291ae28919b409a89",
+   "name_value": null,
+   "utf16": []
+  },
+  {
+   "name": "an album item with a photo",
+   "post": {
+    "mid": "m10303030303030303030303036965a7675911405dbd95794c523a921e",
+    "ts": 1767000003000,
+    "edited_at": null,
+    "order_us": 1767000003000000,
+    "reply_to": null,
+    "album": "7d3c1b2a-0f9e-4d8c-b7a6-5f4e3d2c1b0a",
+    "file_id": "7ba4f1d77e39a477031ca06fdb0043e39ab6b6fb6ab9edd3292ff93752206820",
+    "text": ""
+   },
+   "im": {
+    "tsalt": "RV0cc07xsyR1zjoEgk3h7x3bNQ0sjE5umDqImddZA18=",
+    "sig": "r93V62DquM0tKS7Be+Iai5ERRnDRBRBTafWlYUesNUSv95zEmVD5hCTs+aNOSLvmx1ZKzzGTSPQyq8ZyKX40DA==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "IllT9Qcn/qTCr/b0cpbbRDyVWpx7ruaZ6p42SZ4o+VzUUFpKLy0zDbAqJcFk7eYYXjlPxsaCmseJ3sfg7hLhBQ==",
+    "file": {
+     "nsalt": "eY+763Id3scaczrjn+QsAB5JitGIwwdHX7atN4boIr0=",
+     "sha256": "d4e24d749a4fe2f161af2de913c0402b04e3ae287dafd0f9dbfa4a5c56c69285",
+     "size": 48213,
+     "name": "Lipowa 17 m 4.webp",
+     "ext": "webp"
+    }
+   },
+   "hash": "2e6e53757b75295e8d4e76111f34d548cb9aae277336048c3f86f55af25c01ea",
+   "text_value": "497115a6c7d7839af8dba5371bbc0c8c698ad0de45c491c41efa6bc642f592a4",
+   "mention_value": "ec64b20b891be7ebdc268c7932e49dd9b8e3916ad5c7e2053ba3c6ea85a5a8c2",
+   "name_value": "6cc3c6b21590e537550f8e62fedb612a15e2780af9e756c1d3685d7fa2e8532b",
+   "utf16": []
+  },
+  {
+   "name": "a video poster",
+   "post": {
+    "mid": "m1040404040404040404040404948aca405c935793490594dcd7fa5d11",
+    "ts": 1767000004000,
+    "edited_at": null,
+    "order_us": 1767000004000000,
+    "reply_to": null,
+    "album": null,
+    "file_id": "719547d84f5deb470f685155c4c1bdbda9222b62b80ff9a7acaffdac55204b12",
+    "text": "from the sea"
+   },
+   "im": {
+    "tsalt": "8x3MNA6v231MNIgbQhTVcWarLoogCxRb0/UtgD8MCes=",
+    "sig": "Bic0hv9uiumgQnvPJJZhgJ97yren98vj2FhJ2B2KZokufKFkhHnWJTxAi70Ad8I1AmswP9Lmpo0T0+e5CWSiDg==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "Fo2UKcgdXi6e3r45eif1ax867hDngZSRJ5AyBuQV4Rdr8YHamX0SoxK6QrJUM4M6oW0IhifWDJQXndYcvxiKCA==",
+    "file": {
+     "nsalt": "3up60bhQ8FB9SGGUOt2zK1nzmMfrw6RkYZh0bVa7f7k=",
+     "sha256": "78dbb01dda9ef4c2025686a3e7372fe6e77ac35ac97af8841bd2183b38f5a87c",
+     "size": 9120,
+     "name": "poster.webp",
+     "ext": "webp",
+     "vthumb": {
+      "cid": "c190140fda682872e6f489161b899eac000dae936c267e16cde48791edc195e6",
+      "ext": "mp4",
+      "name": "holiday żółw.mp4",
+      "size": 73400320,
+      "dur_ms": 61500
+     },
+     "vsha": "3dbe53a2de431feaea25139a6ea5eb705629d3fb419181298046d78d55acb055"
+    }
+   },
+   "hash": "0bb9e7061f2c10f6e42950812ffbd294b64d39382b3a6f741becad872c740074",
+   "text_value": "1b5af4ededa5bfab668fa384d4f9f9fbfd0496ead489eea2e66d971cbd4b3141",
+   "mention_value": "1fa6332f4b0a62a729511f1e32c553ac28ad598eceff2feba70cdf5a93db7412",
+   "name_value": "5f242cb37ef79413849feac0b3f24e990cca73717e240e6fb091369962105b92",
+   "utf16": []
+  },
+  {
+   "name": "its edit, another video and a later fact",
+   "post": {
+    "mid": "m1040404040404040404040404948aca405c935793490594dcd7fa5d11",
+    "ts": 1767000004000,
+    "edited_at": 1767000094000,
+    "order_us": 1767000004000000,
+    "reply_to": null,
+    "album": null,
+    "file_id": "719547d84f5deb470f685155c4c1bdbda9222b62b80ff9a7acaffdac55204b12",
+    "text": "hello"
+   },
+   "im": {
+    "tsalt": "B8uISkX/7M9bUEJFTMv0yH8/uVanWNuvtO2Ye55y7TA=",
+    "sig": "HCfNm1wrvMiGnQssQUxer+y/GszDanR3Vi+X8H39N20zuWmLJuIRL7laWyiJshY6raxZ7REL71k78dBY4INMAQ==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "q3avmTkPlVqWByIOM6XbwcrQXiIHVwN9/wlGAkiKlp+YWU1eR/Yi9jMwcyvgSdUbuiy9GTK+BfwfOeOYIv5+DQ==",
+    "file": {
+     "nsalt": "1U8pW4OAR1E3HiaLJKgCNnzA8k2v5azPr/dYeC2sRac=",
+     "sha256": "78dbb01dda9ef4c2025686a3e7372fe6e77ac35ac97af8841bd2183b38f5a87c",
+     "size": 9120,
+     "name": "poster.webp",
+     "ext": "webp",
+     "vthumb": {
+      "cid": "c190140fda682872e6f489161b899eac000dae936c267e16cde48791edc195e6",
+      "ext": "mp4",
+      "name": "holiday żółw.mp4",
+      "size": 73400320,
+      "dur_ms": 61500
+     },
+     "vsha": "8429a51e7d69baabfa3a7d74d7153c11b5d7e85cfb963056fe11c701ea841771"
+    },
+    "x": "ASrMISlbpLR4/Q2BPbLIuRVRO5vKHuhaNB60UVmBCekb"
+   },
+   "hash": "06b59705973bfb97482bf89796a931ab0f4edb7ff8cd0b248f82675e972ca9ef",
+   "text_value": "1e4e3531f5acd5abc142c84dba9f54fa7d06c7403db583425fcca440f1535eb0",
+   "mention_value": "f4c9510a9d967ba5bf8bb15632d66c595592d79726d8e753522dc0733cf04abc",
+   "name_value": "4d3b3076c2e318ce44239ca52b08e877de5a6a3e42c9e7aaf44375a4da050a03",
+   "utf16": []
+  },
+  {
+   "name": "no order number",
+   "post": {
+    "mid": "m1050505050505050505050505d024328fc9ffeab1c2d3f6ff54c8adc9",
+    "ts": 1767000005000,
+    "edited_at": null,
+    "order_us": null,
+    "reply_to": null,
+    "album": null,
+    "file_id": null,
+    "text": "nobody named, no order number"
+   },
+   "im": {
+    "tsalt": "YQzZHP1kkgAWuGsQPW2hiDnHyB4iThp4vrCkixZD5Dc=",
+    "sig": "3Yr7fM91KJyE4zoX/JfwRJ8OFpA7g+2dHWSWyyD46RfXLvPPoddntSplUY1swaBQVjxLi3DvGYYLrAm40LrjDg==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "1VAbCFGARAH1L1Lv5WNwjopwm/zxGZkvGEAmTBGt5UbX3rroizpkPmJn9T7elShpsgiiqZjKlmi6ZtMsgJdXCA=="
+   },
+   "hash": "45844fda31036ba7800fb13139e15f060b14b2be1dea58f2b3dbf55739d4a2f5",
+   "text_value": "2c09a605bbf4ad203926c92f23f94df7f4b61926d879c9ae57049345f5674bb4",
+   "mention_value": "1f270af92564d68ca423ca418ec8769d61ee20ce035d32ffaca22f1e64631495",
+   "name_value": null,
+   "utf16": []
+  },
+  {
+   "name": "the longest later fact",
+   "post": {
+    "mid": "m1020202020202020202020202f1502f18cd778bf4afb4f4499f560e69",
+    "ts": 1767000002000,
+    "edited_at": null,
+    "order_us": 1767000002000000,
+    "reply_to": null,
+    "album": null,
+    "file_id": null,
+    "text": "x"
+   },
+   "im": {
+    "tsalt": "9sedwzqysT7Ju8D1st6wMGH9flEfzVOrXiaN/A7hz+k=",
+    "sig": "/KDq+Zmfhm9bwHVsWm7sXOC05FCZy+G8zwpDorFmwk5me4CkTLw4LExvu7VUGcAFUG7DJWHVCGSosUAVJwsXDg==",
+    "dev": "12D3KooWJWoaqZhDaoEFshF7Rh1bpY9ohihFhzcW6d69Lr2NASuq",
+    "dsig": "kNiAzhDgGHv/tLXHdbDCL94gk5AaLrvTRJGLQaKa41e42QhR7taeqoxLN7R8LfjMVHdjj0slcVPjd+r/hXuNAA==",
+    "x": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+   },
+   "hash": "3ec39860f0b6438c08833666edec03ca655263fdd98cfed347fcb1da8625e827",
+   "text_value": "a427fcc9a9531863c2a0d660a8ba3a11e150cddd78db62fc3d2357ca405b5f03",
+   "mention_value": "c17e99ccc74efbf34158f6bf1eeb8d7ff1a6799ce18f663d6250318145f4f285",
+   "name_value": null,
+   "utf16": []
+  }
+ ]
+}
