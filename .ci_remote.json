@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 7,
+  "filter": "test(s6_a_file_finished_elsewhere_discards) + test(/node::test_harness::(s6_|s7_|e16)/) + test(/node::blob_(fill|place)::tests/)",
+  "files": "",
+  "crate": "hollow_core"
+}
