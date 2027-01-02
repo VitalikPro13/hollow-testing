@@ -1,0 +1,8 @@
+{
+  "rust": 8,
+  "dart": 0,
+  "mutants": 359,
+  "filter": "(test(/^it::pool_base::/) - test(/nothing_of_one_scope|words_of_phase_1|told_before_the_body|answered_in_its_order|reads_the_roster/)) | test(/^store::(schema::)?tests::(a_restart_releases|the_uploader_set_is_bounded|space_held_by|a_join_that_cannot_fit|a_migration_stopped)|^config::tests::the_shares|^server::tests::a_refusal|^it::fixes::a_device_removed/)",
+  "files": "",
+  "crate": "hollow_blobd"
+}
