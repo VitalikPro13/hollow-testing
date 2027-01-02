@@ -1,0 +1,8 @@
+{
+  "rust": 1,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(/sn_c12_rv2/)",
+  "files": "",
+  "crate": "hollow_core"
+}
