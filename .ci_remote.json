@@ -1,0 +1,8 @@
+{
+  "rust": 4,
+  "dart": 0,
+  "mutants": 0,
+  "filter": "test(/sn_answers_/) + test(/sn_f0a4_/) + test(/sn_c12_/) + test(/md_a_friend_list_is_split/) + test(/block/)",
+  "files": "",
+  "crate": "hollow_core"
+}
